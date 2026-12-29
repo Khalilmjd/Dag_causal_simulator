@@ -1,0 +1,3357 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CausalDAG Lab — Simulateur d'inférence causale &amp; critère de porte dérobée</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --text-light: #64748b;
+
+      --x-color: #059669;
+      --x-bg: #ecfdf5;
+      --x-border: #10b981;
+
+      --y-color: #2563eb;
+      --y-bg: #eff6ff;
+      --y-border: #3b82f6;
+
+      --adj-color: #db2777;
+      --adj-bg: #fdf2f8;
+      --adj-border: #ec4899;
+
+      --u-color: #64748b;
+      --u-bg: #f1f5f9;
+      --u-border: #94a3b8;
+
+      --ok-color: #15803d;
+      --ok-bg: #f0fdf4;
+      --ok-border: #86efac;
+
+      --err-color: #b91c1c;
+      --err-bg: #fef2f2;
+      --err-border: #fca5a5;
+
+      --warn-color: #b45309;
+      --warn-bg: #fffbeb;
+      --warn-border: #fcd34d;
+
+      --primary: #1e293b;
+      --primary-hover: #0f172a;
+      --accent: #2563eb;
+
+      --radius: 10px;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Header */
+    .topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 22px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #059669 0%, #2563eb 100%);
+      display: grid;
+      place-items: center;
+      color: white;
+      font-weight: 800;
+      font-size: 15px;
+      letter-spacing: -0.5px;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin: 0;
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      color: var(--text-light);
+      margin: 0;
+    }
+
+    .controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .seg-group {
+      display: inline-flex;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 3px;
+      gap: 2px;
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .seg-btn:hover {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.6);
+    }
+
+    .seg-btn.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+    }
+
+    .seg-btn.obj-active {
+      background: var(--accent);
+      color: #fff;
+      box-shadow: 0 1px 3px rgba(37, 99, 235, 0.25);
+    }
+
+    .btn {
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 7px 13px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      background: var(--surface-alt);
+      border-color: #94a3b8;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+      border-color: var(--primary-hover);
+    }
+
+    .btn-accent {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+    .btn-accent:hover {
+      background: #1d4ed8;
+      border-color: #1d4ed8;
+    }
+
+    .btn-sm {
+      font-size: 12px;
+      padding: 4px 9px;
+      border-radius: 6px;
+    }
+
+    .stats-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .stats-pill strong {
+      color: var(--text);
+    }
+
+    .streak-badge {
+      color: #c2410c;
+      background: #ffedd5;
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-size: 12px;
+    }
+
+    /* Main Layout */
+    .workspace {
+      max-width: 1480px;
+      margin: 18px auto;
+      padding: 0 18px 32px;
+      display: grid;
+      grid-template-columns: minmax(420px, 1.08fr) minmax(440px, 1fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    @media (max-width: 1080px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .panel-header {
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--surface-alt);
+    }
+
+    .panel-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .panel-body {
+      padding: 16px;
+    }
+
+    /* SVG Canvas */
+    .graph-sticky {
+      position: sticky;
+      top: 76px;
+    }
+
+    @media (max-width: 1080px) {
+      .graph-sticky {
+        position: static;
+      }
+    }
+
+    .adj-banner {
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 13px;
+      background: #fff;
+    }
+
+    .adj-chips {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+    }
+
+    .chip-adj {
+      background: var(--adj-bg);
+      color: var(--adj-color);
+      border: 1px solid var(--adj-border);
+    }
+
+    .chip-empty {
+      background: var(--surface-alt);
+      color: var(--text-light);
+      border: 1px dashed var(--border-strong);
+      font-family: var(--font-sans);
+      font-weight: 600;
+    }
+
+    .chip-u {
+      background: var(--u-bg);
+      color: var(--u-color);
+      border: 1px dashed var(--u-border);
+    }
+
+    .svg-wrap {
+      position: relative;
+      background:
+        radial-gradient(#cbd5e1 1px, transparent 1px);
+      background-size: 20px 20px;
+      background-color: #fcfdff;
+      user-select: none;
+    }
+
+    #dagSvg {
+      width: 100%;
+      height: auto;
+      display: block;
+      touch-action: none;
+    }
+
+    .svg-hint {
+      position: absolute;
+      left: 12px;
+      bottom: 10px;
+      font-size: 11.5px;
+      color: var(--text-light);
+      background: rgba(255, 255, 255, 0.88);
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      pointer-events: none;
+    }
+
+    .preview-banner {
+      display: none;
+      padding: 8px 14px;
+      background: #eff6ff;
+      border-top: 1px solid #bfdbfe;
+      color: #1e40af;
+      font-size: 12.5px;
+      font-weight: 600;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .preview-banner.visible {
+      display: flex;
+    }
+
+    .legend {
+      padding: 10px 16px;
+      border-top: 1px solid var(--border);
+      background: var(--surface-alt);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      display: inline-block;
+      border: 2px solid;
+    }
+
+    .dot-x { background: var(--x-bg); border-color: var(--x-border); }
+    .dot-y { background: var(--y-bg); border-color: var(--y-border); }
+    .dot-adj { background: var(--adj-bg); border-color: var(--adj-border); }
+    .dot-obs { background: #fff; border-color: #64748b; }
+    .dot-u { background: var(--u-bg); border-color: var(--u-border); border-style: dashed; }
+
+    /* SVG Nodes & Edges */
+    .dag-edge {
+      fill: none;
+      stroke: #64748b;
+      stroke-width: 2.1;
+      transition: stroke 0.15s ease, stroke-width 0.15s ease, opacity 0.15s ease;
+    }
+
+    .dag-edge.causal-direct {
+      stroke: #0f172a;
+      stroke-width: 2.5;
+    }
+
+    .dag-edge.highlighted-open {
+      stroke: #dc2626 !important;
+      stroke-width: 3.6 !important;
+    }
+
+    .dag-edge.highlighted-blocked {
+      stroke: #16a34a !important;
+      stroke-width: 3.4 !important;
+    }
+
+    .dag-edge.dimmed {
+      opacity: 0.22;
+    }
+
+    .dag-node {
+      cursor: grab;
+    }
+
+    .dag-node:active {
+      cursor: grabbing;
+    }
+
+    .dag-node.clickable-node circle.node-circle {
+      cursor: pointer;
+    }
+
+    .node-circle {
+      transition: fill 0.15s ease, stroke 0.15s ease, stroke-width 0.15s ease;
+      filter: drop-shadow(0 2px 4px rgba(15, 23, 42, 0.08));
+    }
+
+    .dag-node:hover .node-circle {
+      filter: drop-shadow(0 4px 8px rgba(15, 23, 42, 0.15));
+    }
+
+    .dag-node.hovered-row .node-ring {
+      opacity: 1;
+    }
+
+    .node-ring {
+      fill: none;
+      stroke: #f59e0b;
+      stroke-width: 3;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+    }
+
+    .node-label {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 700;
+      text-anchor: middle;
+      dominant-baseline: central;
+      pointer-events: none;
+    }
+
+    .node-tag {
+      font-family: var(--font-sans);
+      font-size: 9px;
+      font-weight: 700;
+      text-anchor: middle;
+      pointer-events: none;
+      letter-spacing: 0.03em;
+    }
+
+    /* Right Panel Form */
+    .objective-callout {
+      padding: 10px 13px;
+      border-radius: 8px;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e3a8a;
+      font-size: 12.5px;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+    }
+
+    .section-label {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-light);
+      margin: 0 0 8px;
+    }
+
+    .checkbox-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .adj-check-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      font-size: 13px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .adj-check-pill:hover {
+      border-color: var(--adj-border);
+    }
+
+    .adj-check-pill.checked {
+      background: var(--adj-bg);
+      border-color: var(--adj-border);
+      color: var(--adj-color);
+    }
+
+    .adj-check-pill input {
+      accent-color: var(--adj-color);
+      cursor: pointer;
+      margin: 0;
+    }
+
+    .u-notice {
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: var(--surface-alt);
+      border: 1px dashed var(--u-border);
+      color: var(--text-muted);
+      font-size: 12.5px;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Variable Qualification Table */
+    .var-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .var-card {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      background: var(--surface-alt);
+      display: grid;
+      grid-template-columns: 74px 1fr 1fr;
+      gap: 10px;
+      align-items: center;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .var-card:hover {
+      border-color: #94a3b8;
+      background: #fff;
+    }
+
+    @media (max-width: 640px) {
+      .var-card {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .var-id-box {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .var-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 34px;
+      height: 30px;
+      padding: 0 8px;
+      border-radius: 7px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      border: 1.5px solid #64748b;
+      background: #fff;
+      color: var(--text);
+    }
+
+    .var-badge.is-adj {
+      border-color: var(--adj-border);
+      background: var(--adj-bg);
+      color: var(--adj-color);
+    }
+
+    .field-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .field-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-light);
+    }
+
+    select.select-input {
+      width: 100%;
+      padding: 6px 8px;
+      font-size: 12.5px;
+      font-family: var(--font-sans);
+      color: var(--text);
+      background: #fff;
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    select.select-input:focus {
+      outline: 2px solid rgba(37, 99, 235, 0.25);
+      border-color: var(--accent);
+    }
+
+    .submit-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* Feedback Section */
+    .feedback-panel {
+      margin-top: 18px;
+      display: none;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .feedback-panel.visible {
+      display: flex;
+    }
+
+    .score-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    @media (max-width: 640px) {
+      .score-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .score-card {
+      padding: 11px 13px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+    }
+
+    .score-card.ok {
+      background: var(--ok-bg);
+      border-color: var(--ok-border);
+      color: var(--ok-color);
+    }
+
+    .score-card.err {
+      background: var(--err-bg);
+      border-color: var(--err-border);
+      color: var(--err-color);
+    }
+
+    .score-card.warn {
+      background: var(--warn-bg);
+      border-color: var(--warn-border);
+      color: var(--warn-color);
+    }
+
+    .score-card-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      opacity: 0.85;
+    }
+
+    .score-card-val {
+      font-size: 16px;
+      font-weight: 800;
+      margin-top: 2px;
+    }
+
+    .diag-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .diag-tag {
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.8);
+      border: 1px solid currentColor;
+    }
+
+    .sub-box {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      background: #fff;
+    }
+
+    .sub-box-header {
+      padding: 9px 13px;
+      background: var(--surface-alt);
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .sub-box-body {
+      padding: 12px 13px;
+    }
+
+    /* Minimal sets list */
+    .min-set-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      margin-bottom: 6px;
+      background: var(--surface-alt);
+    }
+
+    .min-set-item:last-child {
+      margin-bottom: 0;
+    }
+
+    .min-set-formula {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    /* Paths list */
+    .path-item {
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      margin-bottom: 7px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .path-item:last-child {
+      margin-bottom: 0;
+    }
+
+    .path-item:hover {
+      border-color: #94a3b8;
+      background: var(--surface-alt);
+    }
+
+    .path-item.status-open {
+      border-left: 4px solid #dc2626;
+      background: #fffafa;
+    }
+
+    .path-item.status-blocked {
+      border-left: 4px solid #16a34a;
+      background: #fafdfb;
+    }
+
+    .path-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .path-chain {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .path-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+
+    .path-badge.open {
+      background: #fee2e2;
+      color: #b91c1c;
+    }
+
+    .path-badge.blocked {
+      background: #dcfce7;
+      color: #15803d;
+    }
+
+    .path-meta {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    /* Comparison table */
+    .comp-table-wrap {
+      overflow-x: auto;
+    }
+
+    table.comp-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+
+    .comp-table th, .comp-table td {
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+
+    .comp-table th {
+      background: var(--surface-alt);
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-light);
+    }
+
+    .comp-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .comp-table tr:hover td {
+      background: #f8fafc;
+    }
+
+    .ans-ok { color: var(--ok-color); font-weight: 700; }
+    .ans-err { color: var(--err-color); font-weight: 700; }
+
+    .r2-box {
+      padding: 12px 14px;
+      border-radius: 8px;
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      color: #78350f;
+      font-size: 12.5px;
+    }
+
+    .r2-box h4 {
+      margin: 0 0 6px;
+      font-size: 13px;
+      color: #92400e;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .r2-box ul {
+      margin: 4px 0 0;
+      padding-left: 18px;
+    }
+
+    .r2-box li {
+      margin-bottom: 4px;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.5);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 100;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      background: var(--surface);
+      border-radius: 12px;
+      max-width: 780px;
+      width: 100%;
+      max-height: 88vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 20px 45px rgba(15, 23, 42, 0.2);
+      overflow: hidden;
+    }
+
+    .modal-head {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--surface-alt);
+    }
+
+    .modal-head h3 {
+      margin: 0;
+      font-size: 16px;
+    }
+
+    .modal-body {
+      padding: 18px;
+      overflow-y: auto;
+      font-size: 13.5px;
+    }
+
+    .guide-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+      margin: 10px 0 16px;
+    }
+
+    .guide-card {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      background: var(--surface-alt);
+    }
+
+    .guide-card strong {
+      display: block;
+      margin-bottom: 4px;
+      font-size: 13px;
+    }
+
+    .code-inline {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      background: #e2e8f0;
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo">DAG</div>
+      <div>
+        <h1 class="brand-title">CausalDAG Lab</h1>
+        <p class="brand-sub">Inférence causale · d-séparation · Critère de porte dérobée de Pearl</p>
+      </div>
+    </div>
+
+    <div class="controls-bar">
+      <div class="seg-group" role="group" aria-label="Niveau de difficulté">
+        <button class="seg-btn active" data-diff="beginner">Débutant (4–5)</button>
+        <button class="seg-btn" data-diff="intermediate">Intermédiaire (6–7)</button>
+        <button class="seg-btn" data-diff="advanced">Avancé (8–10)</button>
+      </div>
+
+      <div class="seg-group" role="group" aria-label="Objectif d'analyse">
+        <button class="seg-btn obj-active" data-obj="total">Effet TOTAL (X → Y)</button>
+        <button class="seg-btn" data-obj="direct">Effet DIRECT (X → Y)</button>
+      </div>
+
+      <button class="btn btn-accent" id="btnNewDag">↻ Nouveau DAG aléatoire</button>
+      <button class="btn" id="btnReset">↺ Réinitialiser</button>
+      <button class="btn" id="btnHelp">? Aide-mémoire</button>
+
+      <div class="stats-pill" title="Historique local (navigateur)">
+        <span>Réussis : <strong id="statPassed">0</strong>/<strong id="statTotal">0</strong></span>
+        <span class="streak-badge" id="statStreak">Série : 0</span>
+        <button id="btnResetStats" title="Réinitialiser les statistiques" style="border:none;background:none;cursor:pointer;color:#64748b;font-size:12px;padding:0;">✕</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- LEFT: Interactive SVG Graph -->
+    <section class="panel graph-sticky">
+      <div class="panel-header">
+        <h2 class="panel-title">
+          Graphe Causal (DAG)
+          <span id="graphMetaBadge" style="font-size:11.5px;font-weight:600;color:#64748b;background:#e2e8f0;padding:2px 8px;border-radius:999px;"></span>
+        </h2>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <button class="btn btn-sm" id="btnShuffleLayout" title="Réorganiser ce même DAG sous une autre orientation aléatoire">🔀 Mélanger</button>
+          <button class="btn btn-sm" id="btnRelayout" title="Remettre les nœuds à leur position initiale">⊞ Recentrer</button>
+        </div>
+      </div>
+
+      <div class="adj-banner">
+        <div>
+          <strong>Ensemble ajusté S :</strong>
+        </div>
+        <div class="adj-chips" id="adjChipsBar">
+          <span class="chip chip-empty">∅ (aucune variable)</span>
+        </div>
+      </div>
+
+      <div class="svg-wrap">
+        <svg id="dagSvg" viewBox="0 0 760 520" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="arrow-default" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#64748b" />
+            </marker>
+            <marker id="arrow-direct" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#0f172a" />
+            </marker>
+            <marker id="arrow-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#dc2626" />
+            </marker>
+            <marker id="arrow-blocked" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#16a34a" />
+            </marker>
+          </defs>
+          <g id="edgesLayer"></g>
+          <g id="nodesLayer"></g>
+        </svg>
+        <div class="svg-hint">Cliquer sur Z<sub>i</sub> pour ajuster (rose) · Glisser-déposer pour déplacer</div>
+      </div>
+
+      <div class="preview-banner" id="previewBanner">
+        <span id="previewBannerText">Prévisualisation d'une solution minimale sur le graphe.</span>
+        <button class="btn btn-sm" id="btnRestoreUserSet">Revenir à ma sélection</button>
+      </div>
+
+      <div class="legend">
+        <span class="legend-item"><span class="dot dot-x"></span> Exposition (X)</span>
+        <span class="legend-item"><span class="dot dot-y"></span> Outcome (Y)</span>
+        <span class="legend-item"><span class="dot dot-adj"></span> Ajusté (S)</span>
+        <span class="legend-item"><span class="dot dot-obs"></span> Non ajusté (observé)</span>
+        <span class="legend-item"><span class="dot dot-u"></span> Non mesuré (U)</span>
+      </div>
+    </section>
+
+    <!-- RIGHT: Interactive Answers & Detailed Feedback -->
+    <section class="panel">
+      <div class="panel-header">
+        <h2 class="panel-title">Panneau d'exercice &amp; d'analyse</h2>
+        <span id="objectivePill" style="font-size:12px;font-weight:700;color:#2563eb;">Objectif : Effet TOTAL</span>
+      </div>
+
+      <div class="panel-body">
+        <div class="objective-callout" id="objectiveCallout">
+          <span>🎯</span>
+          <div id="objectiveText">
+            <strong>Effet causal TOTAL de X sur Y :</strong> bloquez tous les chemins non causaux (porte dérobée) sans bloquer les médiateurs ni ouvrir de collisionneurs.
+          </div>
+        </div>
+
+        <p class="section-label">1. Sélectionner l'ensemble d'ajustement S</p>
+        <div class="checkbox-grid" id="adjCheckboxes"></div>
+
+        <div class="u-notice" id="uNotice" style="display:none;">
+          <span>🔒</span>
+          <span id="uNoticeText"></span>
+        </div>
+
+        <p class="section-label">2. Qualifier chaque variable observée</p>
+        <div class="var-list" id="varQualificationList"></div>
+
+        <div class="submit-row">
+          <button class="btn btn-primary" id="btnVerify" style="padding:10px 20px;font-size:14px;">
+            ✓ Vérifier mes réponses
+          </button>
+          <span style="font-size:12px;color:var(--text-light);" id="validationHint">
+            Sélectionnez S, qualifiez les variables, puis validez.
+          </span>
+        </div>
+
+        <!-- Detailed Pedagogical Feedback -->
+        <div class="feedback-panel" id="feedbackPanel">
+          <div class="score-grid" id="scoreGrid"></div>
+
+          <div class="sub-box">
+            <div class="sub-box-header">
+              <span>Ensembles minimaux d'ajustement valides</span>
+              <span id="minSetsCount" style="font-size:12px;color:var(--text-light);"></span>
+            </div>
+            <div class="sub-box-body" id="minSetsList"></div>
+          </div>
+
+          <div class="sub-box">
+            <div class="sub-box-header">
+              <span>Chemins entre X et Y (survoler / cliquer pour visualiser)</span>
+              <span style="font-size:11.5px;color:var(--text-light);font-weight:500;">Statut pour le graphe affiché</span>
+            </div>
+            <div class="sub-box-body" id="pathsList"></div>
+          </div>
+
+          <div class="sub-box">
+            <div class="sub-box-header">
+              <span>Comparatif détaillé par variable</span>
+            </div>
+            <div class="comp-table-wrap">
+              <table class="comp-table">
+                <thead>
+                  <tr>
+                    <th>Var</th>
+                    <th>Ma réponse</th>
+                    <th>Attendu</th>
+                    <th>Explication mathématique &amp; causale</th>
+                  </tr>
+                </thead>
+                <tbody id="compTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="r2-box" id="r2NoteBox"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Reference Modal -->
+  <div class="modal-backdrop" id="helpModal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+      <div class="modal-head">
+        <h3 id="helpTitle">Aide-mémoire : d-séparation &amp; Rôles des variables</h3>
+        <button class="btn btn-sm" id="btnCloseHelp">Fermer ✕</button>
+      </div>
+      <div class="modal-body">
+        <p style="margin-top:0;">
+          Dans un DAG causal, la corrélation observée entre <span class="code-inline">X</span> et <span class="code-inline">Y</span> combine l'effet causal et le flux passant par les chemins ouverts.
+        </p>
+
+        <div class="guide-grid">
+          <div class="guide-card">
+            <strong>1. Chaîne (A → B → C)</strong>
+            Ouverte par défaut. Ajuster sur <span class="code-inline">B</span> <strong>bloque</strong> le chemin.
+          </div>
+          <div class="guide-card">
+            <strong>2. Fourche / Confondeur (A ← B → C)</strong>
+            Ouverte par défaut. Ajuster sur <span class="code-inline">B</span> <strong>bloque</strong> le chemin de confusion.
+          </div>
+          <div class="guide-card">
+            <strong>3. Collisionneur (A → B ← C)</strong>
+            <strong>Bloqué</strong> par défaut ! Ajuster sur <span class="code-inline">B</span> (ou un descendant de <span class="code-inline">B</span>) <strong>ouvre</strong> le chemin (biais de sélection).
+          </div>
+        </div>
+
+        <h4>Rôles des variables dans cet outil</h4>
+        <ul style="padding-left:18px;margin-bottom:14px;">
+          <li><strong>Facteur de confusion :</strong> situé comme non-collisionneur sur un chemin porte dérobée ouvert vers X et Y. <em>À ajuster</em> pour fermer le chemin.</li>
+          <li><strong>Médiateur :</strong> situé sur un chemin causal dirigé <span class="code-inline">X → M → Y</span>. <em>Ne pas ajuster</em> pour l'effet TOTAL (sur-ajustement) ; <em>ajuster</em> pour l'effet DIRECT.</li>
+          <li><strong>Collisionneur :</strong> reçoit deux flèches sur un chemin (<span class="code-inline">→ C ←</span>). <em>Ne jamais ajuster</em> (sauf structure double papillon où il est aussi confondeur).</li>
+          <li><strong>Biais M :</strong> collisionneur entre deux parents/ancêtres de X et Y (<span class="code-inline">X ← A → M ← B → Y</span>). <em>Ne pas ajuster</em>.</li>
+          <li><strong>Variable instrumentale :</strong> cause de X (<span class="code-inline">I → X</span>) sans autre chemin vers Y. <em>Ne pas ajuster</em> (réduit la précision et crée un <strong>biais Z</strong> si U est présent).</li>
+          <li><strong>Prédicteur pur de Y :</strong> cause de Y (<span class="code-inline">P → Y</span>) sans chemin vers X. <em>Optionnel</em> (augmente le R² et la précision sans biaiser).</li>
+          <li><strong>Variable parent (de X ou Y) :</strong> parent participant à un bras de biais M / papillon sans être confondeur ni instrument pur.</li>
+          <li><strong>Variable enfant / descendant :</strong> neutre (enfant d'une covariable → <em>optionnel</em>) ou descendant d'un collisionneur / de Y / d'un médiateur (→ <em>ne surtout pas ajuster</em>).</li>
+        </ul>
+
+        <h4>Effet TOTAL vs Effet DIRECT</h4>
+        <p style="margin-bottom:0;">
+          • <strong>Effet TOTAL :</strong> fermer tous les chemins non causaux ; interdiction d'ajuster les nœuds sur un chemin causal ou leurs descendants (y compris les descendants de Y).<br/>
+          • <strong>Effet DIRECT :</strong> fermer tous les chemins entre X et Y sauf la flèche directe <span class="code-inline">X → Y</span> (il faut donc bloquer les médiateurs, sans ouvrir de collisionneurs ni ajuster de descendants de Y).
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // ============================================================
+      // CONSTANTS & LABELS
+      // ============================================================
+      const ROLE_OPTIONS = [
+        { value: '', label: '— Choisir un rôle —' },
+        { value: 'confounder', label: 'Facteur de confusion' },
+        { value: 'mediator', label: 'Médiateur' },
+        { value: 'collider', label: 'Collisionneur' },
+        { value: 'instrument', label: 'Variable instrumentale' },
+        { value: 'predictor_y', label: 'Prédicteur pur de Y' },
+        { value: 'parent', label: 'Variable parent (de X ou Y)' },
+        { value: 'descendant', label: 'Variable enfant / descendant (neutre ou de collisionneur)' },
+        { value: 'm_bias', label: 'Biais M (collisionneur entre deux parents)' }
+      ];
+
+      const ACTION_OPTIONS = [
+        { value: '', label: '— Choisir une décision —' },
+        { value: 'must_adjust', label: 'Ajuster obligatoirement' },
+        { value: 'do_not_adjust', label: 'Ne surtout pas ajuster (danger)' },
+        { value: 'optional', label: 'Optionnel / Neutre' }
+      ];
+
+      const ROLE_LABEL = Object.fromEntries(ROLE_OPTIONS.map(o => [o.value, o.label]));
+      const ACTION_LABEL = Object.fromEntries(ACTION_OPTIONS.map(o => [o.value, o.label]));
+
+      const STORAGE_KEY = 'causaldag_lab_stats_v1';
+
+      // ============================================================
+      // APPLICATION STATE
+      // ============================================================
+      const state = {
+        difficulty: 'beginner',   // 'beginner' | 'intermediate' | 'advanced'
+        objective: 'total',       // 'total' | 'direct'
+        dag: null,                // { nodes: [], edges: [], motifNote: '' }
+        userAdj: new Set(),       // active adjusted set on SVG / checkboxes
+        savedUserAdj: null,       // stored during preview of a minimal set
+        previewingMinSet: false,
+        userRoles: {},            // nodeId -> role value
+        userActions: {},          // nodeId -> action value
+        hasVerified: false,
+        lastEvaluation: null,
+        highlightedPathIdx: null,
+        hoveredNodeId: null,
+        stats: loadStats()
+      };
+
+      function loadStats() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            return {
+              total: Number(parsed.total) || 0,
+              passed: Number(parsed.passed) || 0,
+              streak: Number(parsed.streak) || 0
+            };
+          }
+        } catch (_) {}
+        return { total: 0, passed: 0, streak: 0 };
+      }
+
+      function saveStats() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state.stats));
+        } catch (_) {}
+      }
+
+      // ============================================================
+      // GRAPH THEORY & D-SEPARATION ENGINE
+      // ============================================================
+      function buildAdjacency(nodes, edges) {
+        const parents = new Map();
+        const children = new Map();
+        const undirected = new Map();
+        nodes.forEach(n => {
+          parents.set(n.id, []);
+          children.set(n.id, []);
+          undirected.set(n.id, []);
+        });
+        edges.forEach(e => {
+          children.get(e.from).push(e.to);
+          parents.get(e.to).push(e.from);
+          undirected.get(e.from).push({ neighbor: e.to, dir: '->' });
+          undirected.get(e.to).push({ neighbor: e.from, dir: '<-' });
+        });
+        return { parents, children, undirected };
+      }
+
+      function isAcyclic(nodes, edges) {
+        const { children } = buildAdjacency(nodes, edges);
+        const indeg = new Map();
+        nodes.forEach(n => indeg.set(n.id, 0));
+        edges.forEach(e => indeg.set(e.to, (indeg.get(e.to) || 0) + 1));
+
+        const queue = [];
+        indeg.forEach((deg, id) => { if (deg === 0) queue.push(id); });
+
+        let visited = 0;
+        while (queue.length > 0) {
+          const u = queue.shift();
+          visited++;
+          for (const v of children.get(u)) {
+            indeg.set(v, indeg.get(v) - 1);
+            if (indeg.get(v) === 0) queue.push(v);
+          }
+        }
+        return visited === nodes.length;
+      }
+
+      function getReachable(startId, adjMap) {
+        const visited = new Set();
+        const stack = [...(adjMap.get(startId) || [])];
+        while (stack.length > 0) {
+          const cur = stack.pop();
+          if (!visited.has(cur)) {
+            visited.add(cur);
+            for (const nxt of (adjMap.get(cur) || [])) {
+              if (!visited.has(nxt)) stack.push(nxt);
+            }
+          }
+        }
+        return visited;
+      }
+
+      function findAllSimplePaths(nodes, edges, startId, endId) {
+        const { undirected } = buildAdjacency(nodes, edges);
+        const paths = [];
+        const visited = new Set([startId]);
+        const nodeIds = [startId];
+        const dirs = [];
+
+        function dfs(curr) {
+          if (curr === endId) {
+            const isCausal = dirs.every(d => d === '->');
+            const isDirectEdge = nodeIds.length === 2 && dirs[0] === '->';
+            const isBackdoor = !isCausal && dirs[0] === '<-';
+            const isNonCausalFront = !isCausal && dirs[0] === '->';
+            paths.push({
+              nodeIds: [...nodeIds],
+              dirs: [...dirs],
+              isCausal,
+              isDirectEdge,
+              isBackdoor,
+              isNonCausalFront
+            });
+            return;
+          }
+          for (const edge of undirected.get(curr)) {
+            if (!visited.has(edge.neighbor)) {
+              visited.add(edge.neighbor);
+              nodeIds.push(edge.neighbor);
+              dirs.push(edge.dir);
+              dfs(edge.neighbor);
+              dirs.pop();
+              nodeIds.pop();
+              visited.delete(edge.neighbor);
+            }
+          }
+        }
+
+        dfs(startId);
+        return paths;
+      }
+
+      function evaluatePath(path, adjustedSet, descendantsMap) {
+        const openedColliders = [];
+        const blockingReasons = [];
+
+        for (let i = 1; i < path.nodeIds.length - 1; i++) {
+          const v = path.nodeIds[i];
+          const leftDir = path.dirs[i - 1];
+          const rightDir = path.dirs[i];
+          const isCollider = (leftDir === '->' && rightDir === '<-');
+
+          if (isCollider) {
+            const desc = descendantsMap.get(v) || new Set();
+            const openedByDesc = [...desc].filter(d => adjustedSet.has(d));
+            if (!adjustedSet.has(v) && openedByDesc.length === 0) {
+              blockingReasons.push(`collisionneur ${v} non ajusté`);
+            } else if (adjustedSet.has(v)) {
+              openedColliders.push({ collider: v, openedBy: v, viaDescendant: false });
+            } else {
+              openedColliders.push({ collider: v, openedBy: openedByDesc[0], viaDescendant: true });
+            }
+          } else {
+            if (adjustedSet.has(v)) {
+              const kind = (leftDir === '<-' && rightDir === '->') ? 'fourche' : 'chaîne';
+              blockingReasons.push(`${v} ajusté (${kind})`);
+            }
+          }
+        }
+
+        return {
+          blocked: blockingReasons.length > 0,
+          blockingReasons,
+          openedColliders
+        };
+      }
+
+      function analyzeGraph(dag) {
+        const { nodes, edges } = dag;
+        const { parents, children, undirected } = buildAdjacency(nodes, edges);
+        const ancestorsMap = new Map();
+        const descendantsMap = new Map();
+        nodes.forEach(n => {
+          ancestorsMap.set(n.id, getReachable(n.id, parents));
+          descendantsMap.set(n.id, getReachable(n.id, children));
+        });
+
+        const allPaths = findAllSimplePaths(nodes, edges, 'X', 'Y');
+        const causalPaths = allPaths.filter(p => p.isCausal);
+        const mediatedPaths = causalPaths.filter(p => !p.isDirectEdge);
+        const nonCausalPaths = allPaths.filter(p => !p.isCausal);
+
+        return {
+          parents,
+          children,
+          undirected,
+          ancestorsMap,
+          descendantsMap,
+          allPaths,
+          causalPaths,
+          mediatedPaths,
+          nonCausalPaths
+        };
+      }
+
+      function computeForbiddenSet(dag, analysis, objective) {
+        const forb = new Set(['X', 'Y']);
+        // Descendants of Y are always forbidden (outcome-selection bias)
+        for (const d of analysis.descendantsMap.get('Y')) {
+          forb.add(d);
+        }
+        if (objective === 'total') {
+          // Nodes on causal paths (excluding X) and all their descendants are forbidden
+          for (const p of analysis.causalPaths) {
+            for (let i = 1; i < p.nodeIds.length; i++) {
+              const nid = p.nodeIds[i];
+              forb.add(nid);
+              for (const d of analysis.descendantsMap.get(nid)) {
+                forb.add(d);
+              }
+            }
+          }
+        }
+        return forb;
+      }
+
+      function isValidAdjustmentSet(adjSet, dag, analysis, objective, forb) {
+        for (const nid of adjSet) {
+          const node = dag.nodes.find(n => n.id === nid);
+          if (!node || node.unmeasured) return false;
+          if (forb.has(nid)) return false;
+        }
+        const pathsToBlock = objective === 'total'
+          ? analysis.nonCausalPaths
+          : analysis.allPaths.filter(p => !p.isDirectEdge);
+
+        for (const p of pathsToBlock) {
+          const res = evaluatePath(p, adjSet, analysis.descendantsMap);
+          if (!res.blocked) return false;
+        }
+        return true;
+      }
+
+      function findAllMinimalAdjustmentSets(dag, analysis, objective) {
+        const forb = computeForbiddenSet(dag, analysis, objective);
+        const allowed = dag.nodes
+          .filter(n => !n.unmeasured && !forb.has(n.id))
+          .map(n => n.id);
+
+        const minimalSets = [];
+        const n = allowed.length;
+
+        // Generate combinations of size k = 0..n
+        function generateCombos(startIdx, k, current) {
+          if (current.length === k) {
+            const candidate = new Set(current);
+            // Minimality check: no existing minimal set is a subset of candidate
+            const hasSmallerSubset = minimalSets.some(ms => [...ms].every(x => candidate.has(x)));
+            if (!hasSmallerSubset && isValidAdjustmentSet(candidate, dag, analysis, objective, forb)) {
+              minimalSets.push(candidate);
+            }
+            return;
+          }
+          for (let i = startIdx; i <= n - (k - current.length); i++) {
+            current.push(allowed[i]);
+            generateCombos(i + 1, k, current);
+            current.pop();
+          }
+        }
+
+        for (let k = 0; k <= n; k++) {
+          generateCombos(0, k, []);
+        }
+        return { minimalSets, forb };
+      }
+
+      // Check if two nodes are d-separated in a subgraph excluding X
+      function areDSeparatedInSubgraphWithoutX(dag, uId, vId) {
+        const subNodes = dag.nodes.filter(n => n.id !== 'X');
+        const subEdges = dag.edges.filter(e => e.from !== 'X' && e.to !== 'X');
+        const { parents, children } = buildAdjacency(subNodes, subEdges);
+        const descMap = new Map();
+        subNodes.forEach(n => descMap.set(n.id, getReachable(n.id, children)));
+        const paths = findAllSimplePaths(subNodes, subEdges, uId, vId);
+        const empty = new Set();
+        return paths.every(p => evaluatePath(p, empty, descMap).blocked);
+      }
+
+      // ============================================================
+      // ROLE & ACTION CLASSIFICATION (PER VARIABLE)
+      // ============================================================
+      function classifyVariables(dag, analysis, objective, minimalSets, forb) {
+        const hasUnmeasuredConfounder = dag.nodes.some(n => {
+          if (!n.unmeasured) return false;
+          // Check if U is an ancestor of X or lies on a backdoor path
+          return analysis.nonCausalPaths.some(p => p.nodeIds.includes(n.id));
+        });
+
+        // Intersection and union of minimal sets
+        const inAllMin = new Set();
+        const inSomeMin = new Set();
+        if (minimalSets.length > 0) {
+          minimalSets.forEach(ms => ms.forEach(id => inSomeMin.add(id)));
+          const first = [...minimalSets[0]];
+          first.forEach(id => {
+            if (minimalSets.every(ms => ms.has(id))) inAllMin.add(id);
+          });
+        }
+
+        // Precompute path properties per node
+        const observedNodes = dag.nodes.filter(n => n.id !== 'X' && n.id !== 'Y' && !n.unmeasured);
+        const result = {};
+
+        for (const node of observedNodes) {
+          const id = node.id;
+          const anc = analysis.ancestorsMap.get(id);
+          const desc = analysis.descendantsMap.get(id);
+
+          // 1. Mediator? (on a directed causal path X -> ... -> id -> ... -> Y)
+          const onCausalPath = analysis.mediatedPaths.some(p => p.nodeIds.includes(id));
+
+          // 2. On an open (collider-free) backdoor path as non-collider?
+          const onOpenBackdoor = analysis.nonCausalPaths.some(p => {
+            if (!p.isBackdoor) return false;
+            const idx = p.nodeIds.indexOf(id);
+            if (idx <= 0 || idx >= p.nodeIds.length - 1) return false;
+            const isCollHere = (p.dirs[idx - 1] === '->' && p.dirs[idx] === '<-');
+            if (isCollHere) return false;
+            // Check if the rest of the path has NO colliders (pure fork/chain backdoor)
+            for (let j = 1; j < p.nodeIds.length - 1; j++) {
+              if (p.dirs[j - 1] === '->' && p.dirs[j] === '<-') return false;
+            }
+            return true;
+          });
+
+          // 3. Collider on any simple path between X and Y?
+          let isCollider = false;
+          let isClassicMBias = false;
+          for (const p of analysis.allPaths) {
+            for (let j = 1; j < p.nodeIds.length - 1; j++) {
+              if (p.nodeIds[j] === id && p.dirs[j - 1] === '->' && p.dirs[j] === '<-') {
+                isCollider = true;
+                // M-bias if both adjacent nodes on path are NOT X and NOT Y, and path starts X <- ... and ends ... -> Y
+                const leftNode = p.nodeIds[j - 1];
+                const rightNode = p.nodeIds[j + 1];
+                if (leftNode !== 'X' && rightNode !== 'Y' && p.dirs[0] === '<-' && p.dirs[p.dirs.length - 1] === '->') {
+                  isClassicMBias = true;
+                }
+              }
+            }
+          }
+
+          // 4. Descendant of a collider (opens a collider path if adjusted)?
+          const colliderParentsOnPaths = new Set();
+          for (const p of analysis.allPaths) {
+            for (let j = 1; j < p.nodeIds.length - 1; j++) {
+              if (p.dirs[j - 1] === '->' && p.dirs[j] === '<-') {
+                const cId = p.nodeIds[j];
+                if (analysis.descendantsMap.get(cId).has(id)) {
+                  colliderParentsOnPaths.add(cId);
+                }
+              }
+            }
+          }
+
+          const isDescOfY = analysis.descendantsMap.get('Y').has(id);
+          const isDescOfMediator = !onCausalPath && analysis.mediatedPaths.some(p =>
+            p.nodeIds.slice(1, -1).some(mId => analysis.descendantsMap.get(mId).has(id))
+          );
+
+          // 5. Instrument? Ancestor of X, no path to Y outside X, and not feeding into an M-bias collider
+          const isAncestorOfX = anc && analysis.ancestorsMap.get('X').has(id);
+          const isAncestorOfY = analysis.ancestorsMap.get('Y').has(id);
+          const dSepFromYNoX = areDSeparatedInSubgraphWithoutX(dag, id, 'Y');
+          const childrenOfNode = analysis.children.get(id);
+          const parentsOfNode = analysis.parents.get(id);
+
+          const feedsColliderOnNonCausal = analysis.nonCausalPaths.some(p => {
+            const idx = p.nodeIds.indexOf(id);
+            if (idx <= 0 || idx >= p.nodeIds.length - 1) return false;
+            return p.nodeIds.some((nid, j) =>
+              j > 0 && j < p.nodeIds.length - 1 && p.dirs[j - 1] === '->' && p.dirs[j] === '<-'
+            );
+          });
+
+          const isInstrument = isAncestorOfX && !isAncestorOfY && dSepFromYNoX && !feedsColliderOnNonCausal;
+
+          // 6. Pure predictor of Y? Ancestor of Y, not ancestor of X, no unblocked path to X
+          const isPurePredictorY = isAncestorOfY && !isAncestorOfX && !onOpenBackdoor && !feedsColliderOnNonCausal;
+
+          // 7. Parent in M-bias / Butterfly arm?
+          const isParentOfXorY = childrenOfNode.includes('X') || childrenOfNode.includes('Y');
+
+          let primaryRole = 'descendant';
+          let acceptedRoles = [];
+          let primaryAction = 'optional';
+          let acceptedActions = [];
+          let detailNote = '';
+
+          // Priority decision tree
+          if (onOpenBackdoor && isCollider) {
+            // Butterfly: Confounder + Collider
+            primaryRole = 'confounder';
+            acceptedRoles = ['confounder', 'collider', 'm_bias'];
+            primaryAction = 'must_adjust';
+            acceptedActions = ['must_adjust'];
+            detailNote = `Structure double (Papillon) : ${id} est à la fois un facteur de confusion sur un chemin porte dérobée ouvert ET un collisionneur. L'ajuster ferme la confusion directe, mais ouvre le chemin via le collisionneur (qui devra être fermé par un de ses parents).`;
+          } else if (onCausalPath) {
+            primaryRole = 'mediator';
+            acceptedRoles = isCollider ? ['mediator', 'collider'] : ['mediator'];
+            if (objective === 'total') {
+              primaryAction = 'do_not_adjust';
+              acceptedActions = ['do_not_adjust'];
+              detailNote = `${id} est un médiateur sur le chemin causal X → ${id} → Y. Pour l'effet TOTAL, l'ajuster bloque une partie de l'effet causal (sur-ajustement).`;
+            } else {
+              primaryAction = inSomeMin.has(id) ? 'must_adjust' : 'do_not_adjust';
+              if (minimalSets.length === 0) {
+                // Direct effect unidentifiable (e.g. U confounds mediator), still mediator needs adjustment conceptually
+                primaryAction = 'must_adjust';
+                acceptedActions = ['must_adjust', 'do_not_adjust'];
+                detailNote = `${id} est un médiateur. Pour l'effet DIRECT, il faudrait l'ajuster pour bloquer X → ${id} → Y, mais si un confondeur non mesuré U relie ${id} à Y, l'ajuster ouvre un biais de collisionneur.`;
+              } else if (inAllMin.has(id)) {
+                acceptedActions = ['must_adjust'];
+                detailNote = `${id} est un médiateur sur un chemin indirect X → ${id} → Y. Pour isoler l'effet DIRECT de X sur Y, il faut obligatoirement bloquer ce chemin en ajustant sur ${id}.`;
+              } else {
+                acceptedActions = ['must_adjust', 'optional'];
+                detailNote = `${id} est un médiateur sur un chemin partagé avec un autre médiateur : ajuster au moins un nœud de la chaîne est obligatoire pour l'effet DIRECT.`;
+              }
+            }
+          } else if (onOpenBackdoor) {
+            primaryRole = 'confounder';
+            acceptedRoles = feedsColliderOnNonCausal ? ['confounder', 'parent'] : ['confounder'];
+            if (inAllMin.has(id)) {
+              primaryAction = 'must_adjust';
+              acceptedActions = ['must_adjust'];
+              detailNote = `${id} se trouve sur un chemin porte dérobée ouvert entre X et Y et apparaît dans tous les ensembles minimaux : son ajustement est obligatoire pour éliminer le biais de confusion.`;
+            } else if (inSomeMin.has(id)) {
+              primaryAction = 'must_adjust';
+              acceptedActions = ['must_adjust', 'optional'];
+              detailNote = `${id} est sur un chemin porte dérobée ouvert comportant une autre covariable (chaîne de confusion). Ajuster ${id} (ou l'autre covariable du chemin) bloque la porte dérobée.`;
+            } else {
+              // On an open backdoor, yet not in minimal sets? Only possible if blocked by a mandatory node? Keep must_adjust/optional
+              primaryAction = 'optional';
+              acceptedActions = ['must_adjust', 'optional'];
+              detailNote = `${id} est sur un chemin porte dérobée déjà bloqué par un autre confondeur obligatoire.`;
+            }
+          } else if (isClassicMBias) {
+            primaryRole = 'm_bias';
+            acceptedRoles = ['m_bias', 'collider'];
+            primaryAction = 'do_not_adjust';
+            acceptedActions = ['do_not_adjust'];
+            detailNote = `${id} est un collisionneur entre deux parents/ancêtres de X et Y (structure en M). Le chemin porte dérobée est naturellement bloqué : ajuster ${id} l'ouvrirait et créerait un biais M.`;
+          } else if (isCollider) {
+            primaryRole = 'collider';
+            acceptedRoles = ['collider'];
+            primaryAction = 'do_not_adjust';
+            acceptedActions = ['do_not_adjust'];
+            detailNote = `${id} est un collisionneur (→ ${id} ←). Le chemin passant par ${id} est bloqué par défaut : l'ajuster ouvrirait ce chemin et introduirait un biais de collisionneur / sélection.`;
+          } else if (colliderParentsOnPaths.size > 0) {
+            const cList = [...colliderParentsOnPaths].join(', ');
+            primaryRole = 'descendant';
+            acceptedRoles = ['descendant'];
+            primaryAction = 'do_not_adjust';
+            acceptedActions = ['do_not_adjust'];
+            detailNote = `${id} est un descendant du collisionneur ${cList}. Ajuster un descendant de collisionneur ouvre partiellement le collisionneur et crée un biais de sélection.`;
+          } else if (isDescOfY) {
+            primaryRole = 'descendant';
+            acceptedRoles = ['descendant'];
+            primaryAction = 'do_not_adjust';
+            acceptedActions = ['do_not_adjust'];
+            detailNote = `${id} est un descendant de l'outcome Y. Ajuster sur une conséquence de Y induit un biais de sélection sur l'effet causal.`;
+          } else if (isDescOfMediator) {
+            primaryRole = 'descendant';
+            acceptedRoles = ['descendant'];
+            if (objective === 'total') {
+              primaryAction = 'do_not_adjust';
+              acceptedActions = ['do_not_adjust'];
+              detailNote = `${id} est un descendant d'un médiateur. Pour l'effet TOTAL, ajuster un proxy du médiateur atténue l'effet indirect et biaise l'estimation.`;
+            } else {
+              primaryAction = 'optional';
+              acceptedActions = ['optional', 'do_not_adjust'];
+              detailNote = `${id} est un descendant d'un médiateur. Pour l'effet DIRECT, il ne bloque pas complètement le médiateur lui-même.`;
+            }
+          } else if (isInstrument) {
+            primaryRole = 'instrument';
+            acceptedRoles = ['instrument'];
+            primaryAction = 'do_not_adjust';
+            acceptedActions = hasUnmeasuredConfounder ? ['do_not_adjust'] : ['do_not_adjust', 'optional'];
+            detailNote = hasUnmeasuredConfounder
+              ? `${id} est une variable instrumentale (${id} → X). Ne surtout pas l'ajuster : en présence d'un confondeur non mesuré, cela amplifie le biais résiduel (biais Z) et augmente la variance.`
+              : `${id} est une variable instrumentale (${id} → X). Il ne faut pas l'ajuster : cela n'ôte aucun biais, réduit la variance utile de X (perte de précision) et provoquerait un biais Z s'il existe une confusion résiduelle.`;
+          } else if (isPurePredictorY) {
+            primaryRole = 'predictor_y';
+            acceptedRoles = ['predictor_y'];
+            primaryAction = 'optional';
+            acceptedActions = ['optional'];
+            detailNote = `${id} est un prédicteur pur de Y sans lien vers X. L'ajuster est optionnel : il ne biaise pas l'estimation causale et améliore la précision (augmente le R²).`;
+          } else if (feedsColliderOnNonCausal || isParentOfXorY) {
+            primaryRole = 'parent';
+            acceptedRoles = ['parent'];
+            if (inSomeMin.has(id)) {
+              primaryAction = inAllMin.has(id) ? 'must_adjust' : 'must_adjust';
+              acceptedActions = inAllMin.has(id) ? ['must_adjust'] : ['must_adjust', 'optional'];
+              detailNote = `${id} est un parent d'une variable impliquée dans une structure papillon : l'ajuster (ou ajuster l'autre parent du collisionneur) est nécessaire pour refermer le chemin ouvert par le collisionneur-confondeur.`;
+            } else {
+              primaryAction = 'optional';
+              acceptedActions = ['optional'];
+              detailNote = `${id} est un parent sur un bras de collisionneur (ex. biais M) déjà bloqué par le collisionneur. Il est neutre/optionnel tant que le collisionneur n'est pas ajusté.`;
+            }
+          } else {
+            primaryRole = 'descendant';
+            acceptedRoles = ['descendant'];
+            primaryAction = 'optional';
+            acceptedActions = ['optional'];
+            detailNote = `${id} est un enfant/descendant neutre d'une covariable (${parentsOfNode.join(', ')}). L'ajuster n'introduit pas de biais mais n'est pas nécessaire.`;
+          }
+
+          result[id] = {
+            id,
+            primaryRole,
+            acceptedRoles,
+            primaryAction,
+            acceptedActions,
+            inAllMin: inAllMin.has(id),
+            inSomeMin: inSomeMin.has(id),
+            detailNote
+          };
+        }
+
+        return result;
+      }
+
+      // ============================================================
+      // RANDOM DAG GENERATOR (BY DIFFICULTY)
+      // ============================================================
+      function randInt(min, max) {
+        return Math.floor(Math.random() * (max - min + 1)) + min;
+      }
+
+      function pickRandom(arr) {
+        return arr[Math.floor(Math.random() * arr.length)];
+      }
+
+      function shuffle(arr) {
+        const a = [...arr];
+        for (let i = a.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
+      }
+
+      function generateDag(difficulty) {
+        for (let attempt = 0; attempt < 60; attempt++) {
+          const raw = buildCandidateDag(difficulty);
+          // Validate acyclicity and ensure Total Effect has >= 1 valid adjustment set
+          if (!isAcyclic(raw.nodes, raw.edges)) continue;
+          const analysis = analyzeGraph(raw);
+          const { minimalSets } = findAllMinimalAdjustmentSets(raw, analysis, 'total');
+          if (minimalSets.length === 0) continue;
+
+          // Relabel observed covariates randomly as Z1, Z2, ...
+          const obsCovs = raw.nodes.filter(n => n.id !== 'X' && n.id !== 'Y' && !n.unmeasured);
+          const unmCovs = raw.nodes.filter(n => n.unmeasured);
+          const shuffledIds = shuffle(obsCovs.map((_, idx) => `Z${idx + 1}`));
+          const idMap = new Map([['X', 'X'], ['Y', 'Y']]);
+          obsCovs.forEach((n, idx) => idMap.set(n.id, shuffledIds[idx]));
+          unmCovs.forEach((n, idx) => idMap.set(n.id, unmCovs.length === 1 ? 'U' : `U${idx + 1}`));
+
+          const nodes = raw.nodes.map(n => ({
+            id: idMap.get(n.id),
+            roleHint: n.roleHint,
+            unmeasured: !!n.unmeasured,
+            x: n.x,
+            y: n.y
+          }));
+
+          // Sort observed covariates naturally Z1, Z2, ...
+          nodes.sort((a, b) => {
+            if (a.id === 'X') return -1;
+            if (b.id === 'X') return 1;
+            if (a.id === 'Y') return -1;
+            if (b.id === 'Y') return 1;
+            if (a.unmeasured !== b.unmeasured) return a.unmeasured ? 1 : -1;
+            return a.id.localeCompare(b.id, undefined, { numeric: true });
+          });
+
+          const edges = raw.edges.map(e => ({
+            from: idMap.get(e.from),
+            to: idMap.get(e.to)
+          }));
+
+          // Assign completely random orientation & force-directed readable positions
+          randomizeAndLayoutNodes(nodes, edges);
+
+          return { nodes, edges, motifNote: raw.motifNote };
+        }
+        const fb = buildFallbackDag();
+        randomizeAndLayoutNodes(fb.nodes, fb.edges);
+        return fb;
+      }
+
+      function buildCandidateDag(difficulty) {
+        const nodes = [
+          { id: 'X', x: 0, y: 0 },
+          { id: 'Y', x: 0, y: 0 }
+        ];
+        const edges = [{ from: 'X', to: 'Y' }];
+        let seq = 1;
+        const addNode = (roleHint = '', unmeasured = false) => {
+          const id = `N${seq++}`;
+          nodes.push({ id, x: 0, y: 0, roleHint, unmeasured });
+          return id;
+        };
+        const addEdge = (from, to) => {
+          if (from !== to && !edges.some(e => e.from === from && e.to === to)) {
+            edges.push({ from, to });
+          }
+        };
+        const trySafeEdge = (from, to) => {
+          if (from === to || edges.some(e => e.from === from && e.to === to)) return false;
+          edges.push({ from, to });
+          if (!isAcyclic(nodes, edges)) {
+            edges.pop();
+            return false;
+          }
+          return true;
+        };
+
+        let motifNote = '';
+
+        if (difficulty === 'beginner') {
+          // 4 to 5 nodes with varied structures
+          const targetTotal = randInt(4, 5);
+          const numConf = targetTotal === 4 ? 1 : randInt(1, 2);
+          const confNodes = [];
+
+          if (numConf === 1) {
+            const c1 = addNode('conf');
+            addEdge(c1, 'X');
+            addEdge(c1, 'Y');
+            confNodes.push(c1);
+          } else {
+            const c1 = addNode('conf');
+            const c2 = addNode('conf');
+            if (Math.random() < 0.45) {
+              // 2-node backdoor chain in random direction
+              if (Math.random() < 0.5) {
+                addEdge(c1, 'X'); addEdge(c1, c2); addEdge(c2, 'Y');
+              } else {
+                addEdge(c2, 'X'); addEdge(c2, c1); addEdge(c1, 'Y');
+              }
+            } else {
+              addEdge(c1, 'X'); addEdge(c1, 'Y');
+              addEdge(c2, 'X'); addEdge(c2, 'Y');
+              if (Math.random() < 0.45) {
+                if (Math.random() < 0.5) addEdge(c1, c2);
+                else addEdge(c2, c1);
+              }
+            }
+            confNodes.push(c1, c2);
+          }
+
+          const remaining = targetTotal - nodes.length;
+          if (remaining === 1) {
+            const pick = pickRandom(['mediator', 'collider', 'predictor']);
+            if (pick === 'mediator') {
+              const m = addNode('med');
+              addEdge('X', m); addEdge(m, 'Y');
+              motifNote = 'Confondeur + Médiateur';
+            } else if (pick === 'collider') {
+              const k = addNode('coll');
+              addEdge('X', k); addEdge('Y', k);
+              motifNote = 'Confondeur + Collisionneur';
+            } else {
+              const p = addNode('pred');
+              addEdge(p, 'Y');
+              if (Math.random() < 0.35) trySafeEdge(confNodes[0], p);
+              motifNote = 'Confondeur + Prédicteur pur de Y';
+            }
+          } else if (remaining === 2) {
+            const variant = randInt(1, 4);
+            if (variant === 1) {
+              const m = addNode('med');
+              const k = addNode('coll');
+              addEdge('X', m); addEdge(m, 'Y');
+              addEdge('X', k); addEdge('Y', k);
+              motifNote = 'Confondeur + Médiateur + Collisionneur';
+            } else if (variant === 2) {
+              const m = addNode('med');
+              const p = addNode('pred');
+              addEdge('X', m); addEdge(m, 'Y');
+              addEdge(p, 'Y');
+              motifNote = 'Confondeur + Médiateur + Prédicteur de Y';
+            } else if (variant === 3) {
+              const k = addNode('coll');
+              const p = addNode('pred');
+              addEdge('X', k); addEdge('Y', k);
+              addEdge(p, 'Y');
+              motifNote = 'Confondeur + Collisionneur + Prédicteur de Y';
+            } else {
+              const inst = addNode('inst');
+              const m = addNode('med');
+              addEdge(inst, 'X');
+              addEdge('X', m); addEdge(m, 'Y');
+              motifNote = 'Confondeur + Instrument + Médiateur';
+            }
+          } else {
+            motifNote = 'Double confusion';
+          }
+        } else if (difficulty === 'intermediate') {
+          // 6 to 7 nodes with varied backbones and motifs
+          const targetTotal = randInt(6, 7);
+          const arch = randInt(1, 4);
+
+          if (arch === 1) {
+            // Backdoor chain (direction randomized) + mediator (1 or 2 steps) + collider/descendant
+            const c1 = addNode('conf');
+            const c2 = addNode('conf');
+            if (Math.random() < 0.5) {
+              addEdge(c1, 'X'); addEdge(c1, c2); addEdge(c2, 'Y');
+            } else {
+              addEdge(c2, 'X'); addEdge(c2, c1); addEdge(c1, 'Y');
+            }
+            if (Math.random() < 0.35 && targetTotal === 7) {
+              // 2-step mediator chain
+              const m1 = addNode('med');
+              const m2 = addNode('med');
+              addEdge('X', m1); addEdge(m1, m2); addEdge(m2, 'Y');
+              const k = addNode('coll');
+              addEdge('X', k); addEdge('Y', k);
+              motifNote = 'Chaîne de confusion + Médiateurs en chaîne + Collisionneur';
+            } else {
+              const m = addNode('med');
+              addEdge('X', m); addEdge(m, 'Y');
+              const k = addNode('coll');
+              addEdge('X', k); addEdge('Y', k);
+              if (nodes.length < targetTotal) {
+                const dk = addNode('desc');
+                addEdge(k, dk);
+              }
+              motifNote = 'Chaîne de confusion + Médiateur + Collisionneur';
+            }
+          } else if (arch === 2) {
+            // Confounder + instrument + pure Y predictor + collider (+ optional desc)
+            const c = addNode('conf');
+            addEdge(c, 'X'); addEdge(c, 'Y');
+            const inst = addNode('inst');
+            addEdge(inst, 'X');
+            const pred = addNode('pred');
+            addEdge(pred, 'Y');
+            const k = addNode('coll');
+            addEdge('X', k); addEdge('Y', k);
+            if (nodes.length < targetTotal) {
+              if (Math.random() < 0.55) {
+                const dk = addNode('desc');
+                addEdge(k, dk);
+              } else {
+                const m = addNode('med');
+                addEdge('X', m); addEdge(m, 'Y');
+              }
+            }
+            motifNote = 'Confondeur + Instrument + Prédicteur de Y + Collisionneur';
+          } else if (arch === 3) {
+            // Confounder + Mediator + Instrument + Neutral or Y descendant + optional predictor
+            const c = addNode('conf');
+            addEdge(c, 'X'); addEdge(c, 'Y');
+            const m = addNode('med');
+            addEdge('X', m); addEdge(m, 'Y');
+            const inst = addNode('inst');
+            addEdge(inst, 'X');
+            const descN = addNode('desc');
+            addEdge(c, descN);
+            if (nodes.length < targetTotal) {
+              const pred = addNode('pred');
+              addEdge(pred, 'Y');
+              if (Math.random() < 0.3) trySafeEdge(c, pred);
+            }
+            motifNote = 'Confondeur + Médiateur + Instrument + Descendant';
+          } else {
+            // Two confounders (optional link in random direction) + mediator + collider (+ optional Y desc)
+            const c1 = addNode('conf');
+            const c2 = addNode('conf');
+            addEdge(c1, 'X'); addEdge(c1, 'Y');
+            addEdge(c2, 'X'); addEdge(c2, 'Y');
+            if (Math.random() < 0.5) {
+              if (Math.random() < 0.5) addEdge(c1, c2);
+              else addEdge(c2, c1);
+            }
+            const m = addNode('med');
+            addEdge('X', m); addEdge(m, 'Y');
+            const k = addNode('coll');
+            addEdge('X', k); addEdge('Y', k);
+            if (nodes.length < targetTotal) {
+              const dy = addNode('desc');
+              addEdge('Y', dy);
+            }
+            motifNote = 'Double confusion + Médiateur + Collisionneur';
+          }
+        } else {
+          // ADVANCED: 8 to 10 nodes with traps (M-bias, Z-bias, Butterfly, Unmeasured U)
+          const targetTotal = randInt(8, 10);
+          const arch = randInt(1, 3);
+
+          if (arch === 1) {
+            // Trap 1: M-bias (with optional U on one arm) + Confounder (optional U) + Mediator + extras
+            const useUinConfounder = Math.random() < 0.6;
+            const c = addNode('conf');
+            if (useUinConfounder) {
+              const u = addNode('u', true);
+              addEdge(u, 'X'); addEdge(u, c); addEdge(c, 'Y');
+            } else {
+              addEdge(c, 'X'); addEdge(c, 'Y');
+            }
+            const aIsU = !useUinConfounder && Math.random() < 0.5;
+            const a = addNode('parent', aIsU);
+            const mBias = addNode('mbias');
+            const b = addNode('parent');
+            addEdge(a, 'X'); addEdge(a, mBias);
+            addEdge(b, mBias); addEdge(b, 'Y');
+
+            const med = addNode('med');
+            addEdge('X', med); addEdge(med, 'Y');
+
+            const extras = shuffle(['inst', 'pred', 'dy', 'dm', 'dmBias']);
+            for (const ex of extras) {
+              if (nodes.length >= targetTotal) break;
+              if (ex === 'inst') {
+                const inst = addNode('inst');
+                addEdge(inst, 'X');
+              } else if (ex === 'pred') {
+                const pred = addNode('pred');
+                addEdge(pred, 'Y');
+              } else if (ex === 'dy') {
+                const dy = addNode('desc');
+                addEdge('Y', dy);
+              } else if (ex === 'dm') {
+                const dm = addNode('desc');
+                addEdge(c, dm);
+              } else if (ex === 'dmBias') {
+                const dmB = addNode('desc');
+                addEdge(mBias, dmB);
+              }
+            }
+            motifNote = 'Piège Biais M + Confondeur + Médiateur + Biais Z';
+          } else if (arch === 2) {
+            // Trap 2: Butterfly (C is BOTH Confounder AND Collider) + Mediator + Collider
+            const oneArmU = Math.random() < 0.35;
+            const a = addNode('parent', oneArmU);
+            const c = addNode('butterfly');
+            const b = addNode('parent');
+            addEdge(a, 'X'); addEdge(a, c);
+            addEdge(b, c); addEdge(b, 'Y');
+            addEdge(c, 'X'); addEdge(c, 'Y');
+
+            const med = addNode('med');
+            addEdge('X', med); addEdge(med, 'Y');
+
+            const k = addNode('coll');
+            addEdge('X', k); addEdge('Y', k);
+
+            const extras = shuffle(['dk', 'inst', 'pred', 'dy']);
+            for (const ex of extras) {
+              if (nodes.length >= targetTotal) break;
+              if (ex === 'dk') {
+                const dk = addNode('desc');
+                addEdge(k, dk);
+              } else if (ex === 'inst') {
+                const inst = addNode('inst');
+                addEdge(inst, 'X');
+              } else if (ex === 'pred') {
+                const pred = addNode('pred');
+                addEdge(pred, 'Y');
+              } else if (ex === 'dy') {
+                const dy = addNode('desc');
+                addEdge('Y', dy);
+              }
+            }
+            motifNote = 'Structure Papillon (Collisionneur-Confondeur) + Médiateur + Collisionneur';
+          } else {
+            // Trap 3: Z-bias (Unmeasured U + Instrument) + M-bias + Mediator + extras
+            const u1 = addNode('u', true);
+            const c1 = addNode('conf');
+            if (Math.random() < 0.5) {
+              addEdge(u1, 'X'); addEdge(u1, c1); addEdge(c1, 'Y');
+            } else {
+              addEdge(u1, 'Y'); addEdge(u1, c1); addEdge(c1, 'X');
+            }
+
+            const inst = addNode('inst');
+            addEdge(inst, 'X');
+
+            const a = addNode('parent');
+            const mBias = addNode('mbias');
+            const b = addNode('parent');
+            addEdge(a, 'X'); addEdge(a, mBias);
+            addEdge(b, mBias); addEdge(b, 'Y');
+
+            const med = addNode('med');
+            addEdge('X', med); addEdge(med, 'Y');
+
+            if (nodes.length < targetTotal) {
+              const pred = addNode('pred');
+              addEdge(pred, 'Y');
+            }
+            if (nodes.length < targetTotal) {
+              const dm = addNode('desc');
+              addEdge(med, dm);
+            }
+            motifNote = 'Biais Z (Instrument + U) + Biais M + Médiateur';
+          }
+        }
+
+        return { nodes, edges, motifNote };
+      }
+
+      function buildFallbackDag() {
+        return {
+          nodes: [
+            { id: 'X', x: 0, y: 0, unmeasured: false },
+            { id: 'Y', x: 0, y: 0, unmeasured: false },
+            { id: 'Z1', x: 0, y: 0, unmeasured: false },
+            { id: 'Z2', x: 0, y: 0, unmeasured: false }
+          ],
+          edges: [
+            { from: 'X', to: 'Y' },
+            { from: 'Z1', to: 'X' },
+            { from: 'Z1', to: 'Y' },
+            { from: 'X', to: 'Z2' },
+            { from: 'Y', to: 'Z2' }
+          ],
+          motifNote: 'Confondeur + Collisionneur'
+        };
+      }
+
+      function randomizeAndLayoutNodes(nodes, edges) {
+        const W = 760, H = 520;
+        const PAD_X = 66, PAD_Y = 56;
+        const minNodeDist = 104;
+        const minXYDist = 190;
+
+        // 1. Place X and Y at completely random positions & orientations (L->R, R->L, T->B, B->T, diagonal)
+        const xNode = nodes.find(n => n.id === 'X');
+        const yNode = nodes.find(n => n.id === 'Y');
+
+        let bestPair = null;
+        for (let t = 0; t < 50; t++) {
+          const x1 = PAD_X + Math.random() * (W - 2 * PAD_X);
+          const y1 = PAD_Y + Math.random() * (H - 2 * PAD_Y);
+          const x2 = PAD_X + Math.random() * (W - 2 * PAD_X);
+          const y2 = PAD_Y + Math.random() * (H - 2 * PAD_Y);
+          const d = Math.hypot(x2 - x1, y2 - y1);
+          if (d >= minXYDist && d <= 520) {
+            bestPair = { x1, y1, x2, y2 };
+            break;
+          }
+        }
+        if (!bestPair) {
+          const angle = Math.random() * Math.PI * 2;
+          const half = 135;
+          bestPair = {
+            x1: W / 2 - Math.cos(angle) * half,
+            y1: H / 2 - Math.sin(angle) * half,
+            x2: W / 2 + Math.cos(angle) * half,
+            y2: H / 2 + Math.sin(angle) * half
+          };
+        }
+        xNode.x = bestPair.x1;
+        xNode.y = bestPair.y1;
+        yNode.x = bestPair.x2;
+        yNode.y = bestPair.y2;
+
+        // 2. Poisson-disc style random placement for all remaining nodes (independent of causal role)
+        const others = shuffle(nodes.filter(n => n.id !== 'X' && n.id !== 'Y'));
+        const placed = [xNode, yNode];
+
+        for (const n of others) {
+          let bestCand = null;
+          let bestMinDist = -1;
+          for (let k = 0; k < 60; k++) {
+            const cx = PAD_X + Math.random() * (W - 2 * PAD_X);
+            const cy = PAD_Y + Math.random() * (H - 2 * PAD_Y);
+            let nearest = Infinity;
+            for (const p of placed) {
+              nearest = Math.min(nearest, Math.hypot(cx - p.x, cy - p.y));
+            }
+            if (nearest >= minNodeDist) {
+              bestCand = { x: cx, y: cy };
+              break;
+            }
+            if (nearest > bestMinDist) {
+              bestMinDist = nearest;
+              bestCand = { x: cx, y: cy };
+            }
+          }
+          n.x = bestCand.x;
+          n.y = bestCand.y;
+          placed.push(n);
+        }
+
+        // 3. Force-directed relaxation + edge-node clearance + centering
+        relaxPositions(nodes, edges);
+      }
+
+      function relaxPositions(nodes, edges) {
+        const W = 760, H = 520;
+        const PAD_X = 56, PAD_Y = 50;
+        const nodeById = new Map(nodes.map(n => [n.id, n]));
+        const nCount = nodes.length;
+        const minNodeDist = nCount >= 8 ? 104 : 116;
+        const minXYDist = 185;
+        const edgeClearance = 54;
+        const iters = 140;
+
+        for (let iter = 0; iter < iters; iter++) {
+          const temp = 1 - (iter / iters) * 0.92;
+          const fx = new Array(nCount).fill(0);
+          const fy = new Array(nCount).fill(0);
+
+          // A. Pairwise node repulsion (prevents overlap and keeps X & Y well separated)
+          for (let i = 0; i < nCount; i++) {
+            for (let j = i + 1; j < nCount; j++) {
+              const ni = nodes[i], nj = nodes[j];
+              let dx = nj.x - ni.x;
+              let dy = nj.y - ni.y;
+              let d = Math.hypot(dx, dy);
+              if (d < 0.5) {
+                const a = Math.random() * Math.PI * 2;
+                dx = Math.cos(a);
+                dy = Math.sin(a);
+                d = 1;
+              }
+              const isXY = (ni.id === 'X' && nj.id === 'Y') || (ni.id === 'Y' && nj.id === 'X');
+              const req = isXY ? minXYDist : minNodeDist;
+              const ux = dx / d;
+              const uy = dy / d;
+
+              if (d < req) {
+                const force = (req - d) * 0.55;
+                fx[i] -= ux * force;
+                fy[i] -= uy * force;
+                fx[j] += ux * force;
+                fy[j] += uy * force;
+              } else if (d < 210) {
+                const soft = 140 / (d * d);
+                fx[i] -= ux * soft;
+                fy[i] -= uy * soft;
+                fx[j] += ux * soft;
+                fy[j] += uy * soft;
+              }
+            }
+          }
+
+          // B. Edge spring attraction (keeps connected subgraphs readable without imposing an axis)
+          const idxById = new Map(nodes.map((n, idx) => [n.id, idx]));
+          for (const e of edges) {
+            const ui = idxById.get(e.from);
+            const vi = idxById.get(e.to);
+            const u = nodes[ui], v = nodes[vi];
+            const dx = v.x - u.x;
+            const dy = v.y - u.y;
+            const d = Math.hypot(dx, dy) || 1;
+            const isDirectXY = (e.from === 'X' && e.to === 'Y');
+            const ideal = isDirectXY ? 240 : 155;
+            const spring = (d - ideal) * 0.042;
+            const ux = dx / d;
+            const uy = dy / d;
+            fx[ui] += ux * spring;
+            fy[ui] += uy * spring;
+            fx[vi] -= ux * spring;
+            fy[vi] -= uy * spring;
+
+            // C. Node-to-edge segment clearance (pushes non-endpoint nodes off arrows)
+            for (let wi = 0; wi < nCount; wi++) {
+              if (wi === ui || wi === vi) continue;
+              const w = nodes[wi];
+              const t = ((w.x - u.x) * dx + (w.y - u.y) * dy) / (d * d);
+              if (t > 0.05 && t < 0.95) {
+                const px = u.x + t * dx;
+                const py = u.y + t * dy;
+                let pdx = w.x - px;
+                let pdy = w.y - py;
+                let pDist = Math.hypot(pdx, pdy);
+                if (pDist < edgeClearance) {
+                  if (pDist < 1) {
+                    pdx = -uy;
+                    pdy = ux;
+                    pDist = 1;
+                  }
+                  const push = (edgeClearance - pDist) * 0.65;
+                  const pux = pdx / pDist;
+                  const puy = pdy / pDist;
+                  fx[wi] += pux * push;
+                  fy[wi] += puy * push;
+                  fx[ui] -= pux * push * 0.2;
+                  fy[ui] -= puy * push * 0.2;
+                  fx[vi] -= pux * push * 0.2;
+                  fy[vi] -= puy * push * 0.2;
+                }
+              }
+            }
+          }
+
+          // D. Gentle centering gravity
+          for (let i = 0; i < nCount; i++) {
+            fx[i] += (W / 2 - nodes[i].x) * 0.014;
+            fy[i] += (H / 2 - nodes[i].y) * 0.014;
+          }
+
+          // Apply damped movement and keep within canvas margins
+          const maxStep = 26 * temp;
+          for (let i = 0; i < nCount; i++) {
+            const mag = Math.hypot(fx[i], fy[i]);
+            if (mag > 0) {
+              const scale = Math.min(mag, maxStep) / mag;
+              nodes[i].x += fx[i] * scale;
+              nodes[i].y += fy[i] * scale;
+            }
+            nodes[i].x = Math.max(PAD_X, Math.min(W - PAD_X, nodes[i].x));
+            nodes[i].y = Math.max(PAD_Y, Math.min(H - PAD_Y, nodes[i].y));
+          }
+        }
+
+        // Final bounding-box centering inside SVG viewBox
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        nodes.forEach(n => {
+          minX = Math.min(minX, n.x);
+          maxX = Math.max(maxX, n.x);
+          minY = Math.min(minY, n.y);
+          maxY = Math.max(maxY, n.y);
+        });
+        let shiftX = W / 2 - (minX + maxX) / 2;
+        let shiftY = H / 2 - (minY + maxY) / 2;
+        shiftX = Math.max(PAD_X - minX, Math.min(W - PAD_X - maxX, shiftX));
+        shiftY = Math.max(PAD_Y - minY, Math.min(H - PAD_Y - maxY, shiftY));
+        nodes.forEach(n => {
+          n.x = Math.round((n.x + shiftX) * 10) / 10;
+          n.y = Math.round((n.y + shiftY) * 10) / 10;
+        });
+      }
+
+      // ============================================================
+      // EVALUATION & PEDAGOGICAL FEEDBACK ENGINE
+      // ============================================================
+      function evaluateAttempt() {
+        const dag = state.dag;
+        const objective = state.objective;
+        const analysis = analyzeGraph(dag);
+        const { minimalSets, forb } = findAllMinimalAdjustmentSets(dag, analysis, objective);
+        const roleInfo = classifyVariables(dag, analysis, objective, minimalSets, forb);
+        const userSet = state.userAdj;
+
+        // 1. Diagnose user's adjustment set
+        const pathEvaluations = analysis.allPaths.map((p, idx) => ({
+          idx,
+          path: p,
+          eval: evaluatePath(p, userSet, analysis.descendantsMap)
+        }));
+
+        const openBackdoors = pathEvaluations.filter(pe => !pe.path.isCausal && !pe.eval.blocked);
+        const openedColliderPaths = openBackdoors.filter(pe => pe.eval.openedColliders.length > 0);
+        const openPureBackdoors = openBackdoors.filter(pe => pe.eval.openedColliders.length === 0);
+
+        const blockedMediators = objective === 'total'
+          ? pathEvaluations.filter(pe => pe.path.isCausal && !pe.path.isDirectEdge && pe.eval.blocked)
+          : [];
+        const unblockedMediatorsDirect = objective === 'direct'
+          ? pathEvaluations.filter(pe => pe.path.isCausal && !pe.path.isDirectEdge && !pe.eval.blocked)
+          : [];
+
+        const adjustedForbiddenY = [...userSet].filter(id => analysis.descendantsMap.get('Y').has(id));
+        const adjustedForbiddenCausalDesc = objective === 'total'
+          ? [...userSet].filter(id => forb.has(id) && !analysis.descendantsMap.get('Y').has(id) && !analysis.mediatedPaths.some(p => p.nodeIds.includes(id)))
+          : [];
+
+        const adjustedInstruments = [...userSet].filter(id => roleInfo[id] && roleInfo[id].primaryRole === 'instrument');
+        const hasUnmeasured = dag.nodes.some(n => n.unmeasured);
+
+        const isValid = isValidAdjustmentSet(userSet, dag, analysis, objective, forb);
+        const isMinimal = isValid && minimalSets.some(ms => ms.size === userSet.size && [...ms].every(x => userSet.has(x)));
+        const hasRedundant = isValid && !isMinimal;
+
+        const diagnostics = [];
+        if (minimalSets.length === 0) {
+          diagnostics.push('Effet non identifiable par ajustement (présence de U sur un médiateur)');
+        } else {
+          if (openPureBackdoors.length > 0) diagnostics.push('Sous-ajustement (porte dérobée ouverte)');
+          if (openedColliderPaths.length > 0) diagnostics.push('Biais de sélection / Biais M (collisionneur ouvert)');
+          if (blockedMediators.length > 0) diagnostics.push('Sur-ajustement (médiateur bloqué)');
+          if (unblockedMediatorsDirect.length > 0) diagnostics.push('Médiateur non bloqué (effet indirect résiduel)');
+          if (adjustedForbiddenY.length > 0) diagnostics.push('Biais de sélection sur descendant de Y');
+          if (adjustedForbiddenCausalDesc.length > 0) diagnostics.push('Sur-ajustement sur descendant de médiateur');
+          if (adjustedInstruments.length > 0 && hasUnmeasured) diagnostics.push('Biais Z (amplification via instrument)');
+          if (hasRedundant) diagnostics.push('Valide mais non minimal (variables superflues)');
+        }
+
+        // 2. Grade each observed variable's role and action
+        const obsVars = dag.nodes.filter(n => n.id !== 'X' && n.id !== 'Y' && !n.unmeasured);
+        let rolesCorrect = 0;
+        let actionsCorrect = 0;
+        const varFeedback = [];
+
+        // Check alternative blocker groups (e.g. X <- Z1 -> Z2 -> Y):
+        // Ensure user cannot mark BOTH Z1 and Z2 optional unless one is adjusted
+        for (const n of obsVars) {
+          const id = n.id;
+          const info = roleInfo[id];
+          const uRole = state.userRoles[id] || '';
+          const uAction = state.userActions[id] || '';
+
+          const roleOk = uRole !== '' && info.acceptedRoles.includes(uRole);
+          let actionOk = uAction !== '' && info.acceptedActions.includes(uAction);
+
+          // Refinement for alternative minimal-set members:
+          // If action is 'optional' and id is inSomeMin && !inAllMin, only allow 'optional' if user actually adjusted another minimal set or valid blocker
+          if (actionOk && uAction === 'optional' && info.inSomeMin && !info.inAllMin) {
+            const anotherMinSetSatisfied = minimalSets.some(ms => !ms.has(id) && [...ms].every(x => userSet.has(x) || state.userActions[x] === 'must_adjust'));
+            if (!anotherMinSetSatisfied) {
+              actionOk = false;
+            }
+          }
+
+          if (roleOk) rolesCorrect++;
+          if (actionOk) actionsCorrect++;
+
+          varFeedback.push({
+            id,
+            userRole: uRole,
+            userAction: uAction,
+            roleOk,
+            actionOk,
+            info
+          });
+        }
+
+        // 3. R² & Estimation Impact Note
+        const r2Notes = buildR2Notes(dag, analysis, roleInfo, userSet, objective, isValid);
+
+        const fullyPassed = (isValid || (minimalSets.length === 0 && userSet.size === 0)) &&
+          rolesCorrect === obsVars.length &&
+          actionsCorrect === obsVars.length &&
+          (minimalSets.length > 0 ? isMinimal : userSet.size === 0);
+
+        return {
+          analysis,
+          minimalSets,
+          forb,
+          roleInfo,
+          pathEvaluations,
+          isValid,
+          isMinimal,
+          hasRedundant,
+          diagnostics,
+          rolesCorrect,
+          actionsCorrect,
+          totalVars: obsVars.length,
+          varFeedback,
+          r2Notes,
+          fullyPassed
+        };
+      }
+
+      function buildR2Notes(dag, analysis, roleInfo, userSet, objective, isValid) {
+        const notes = [];
+        const predictorsY = Object.values(roleInfo).filter(r => r.primaryRole === 'predictor_y').map(r => r.id);
+        const collidersOrM = Object.values(roleInfo).filter(r => r.primaryRole === 'collider' || r.primaryRole === 'm_bias').map(r => r.id);
+        const mediators = Object.values(roleInfo).filter(r => r.primaryRole === 'mediator').map(r => r.id);
+        const instruments = Object.values(roleInfo).filter(r => r.primaryRole === 'instrument').map(r => r.id);
+
+        if (predictorsY.length > 0) {
+          notes.push(`<strong>Prédicteurs purs de Y (${predictorsY.join(', ')}) :</strong> les ajouter au modèle de régression <strong>augmente le R²</strong> et réduit l'erreur standard (meilleure précision sur l'effet de X) sans introduire de biais causal.`);
+        }
+        if (collidersOrM.length > 0) {
+          const adjustedC = collidersOrM.filter(id => userSet.has(id));
+          if (adjustedC.length > 0) {
+            notes.push(`<strong>Piège du R² sur collisionneur (${adjustedC.join(', ')}) :</strong> ajuster sur ${adjustedC.join(', ')} augmente artificiellement le R² de la régression (meilleur pouvoir prédictif apparent), mais <strong>biaise gravement</strong> l'estimation causale de X sur Y.`);
+          } else {
+            notes.push(`<strong>Attention prédiction vs causalité (${collidersOrM.join(', ')}) :</strong> inclure un collisionneur ou un nœud de biais M augmenterait le R² du modèle tout en créant un biais de sélection.`);
+          }
+        }
+        if (objective === 'total' && mediators.length > 0) {
+          notes.push(`<strong>Médiateurs (${mediators.join(', ')}) et R² :</strong> en effet total, ajouter un médiateur augmente fortement le R² (car il explique la variance de Y transmise par X), mais détruit l'estimation de l'effet causal total (<em>Table 2 fallacy</em> / sur-ajustement).`);
+        }
+        if (instruments.length > 0) {
+          notes.push(`<strong>Instrument (${instruments.join(', ')}) et biais Z :</strong> ajuster sur un instrument réduit la variance explicative restante de X, gonfle l'erreur standard et amplifie tout biais dû à un confondeur non mesuré (biais Z).`);
+        }
+        if (notes.length === 0) {
+          notes.push(isValid
+            ? `Votre ensemble d'ajustement bloque la porte dérobée sans sur-ajuster : l'estimateur causal reste non biaisé.`
+            : `Un R² élevé ne garantit jamais une estimation causale valide : seul le blocage exact des chemins porte dérobée sans ouvrir de collisionneur assure l'absence de biais.`);
+        }
+        return notes;
+      }
+
+      // ============================================================
+      // SVG RENDERING & DRAG-AND-DROP
+      // ============================================================
+      const svgEl = document.getElementById('dagSvg');
+      const edgesLayer = document.getElementById('edgesLayer');
+      const nodesLayer = document.getElementById('nodesLayer');
+      const NODE_R = 25;
+
+      function computeEdgePath(u, v, allNodes, hasReverse) {
+        const dx = v.x - u.x;
+        const dy = v.y - u.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        const ux = dx / dist;
+        const uy = dy / dist;
+        const startPad = NODE_R + 2;
+        const endPad = NODE_R + 6; // ensures arrowhead tips remain cleanly outside node circle under any angle
+
+        // Check if any non-endpoint node lies close to the straight segment u -> v
+        let needsCurve = hasReverse;
+        if (!needsCurve) {
+          for (const mid of allNodes) {
+            if (mid.id === u.id || mid.id === v.id) continue;
+            const t = ((mid.x - u.x) * ux + (mid.y - u.y) * uy) / dist;
+            if (t > 0.06 && t < 0.94) {
+              const projX = u.x + t * dx;
+              const projY = u.y + t * dy;
+              const perpDist = Math.hypot(mid.x - projX, mid.y - projY);
+              if (perpDist < NODE_R + 16) {
+                needsCurve = true;
+                break;
+              }
+            }
+          }
+        }
+
+        if (!needsCurve) {
+          const sx = u.x + ux * startPad;
+          const sy = u.y + uy * startPad;
+          const ex = v.x - ux * endPad;
+          const ey = v.y - uy * endPad;
+          return `M ${sx.toFixed(1)} ${sy.toFixed(1)} L ${ex.toFixed(1)} ${ey.toFixed(1)}`;
+        }
+
+        // Choose the curve offset (magnitude & side) with best clearance from all other nodes
+        const candidates = hasReverse ? [28, -28, 52, -52] : [50, -50, 76, -76];
+        let bestOffset = candidates[0];
+        let bestClearance = -Infinity;
+
+        for (const off of candidates) {
+          const mx = (u.x + v.x) / 2 - uy * off;
+          const my = (u.y + v.y) / 2 + ux * off;
+          let minClear = Infinity;
+          for (const mid of allNodes) {
+            if (mid.id === u.id || mid.id === v.id) continue;
+            for (let s = 0.2; s <= 0.81; s += 0.15) {
+              const bx = (1 - s) * (1 - s) * u.x + 2 * (1 - s) * s * mx + s * s * v.x;
+              const by = (1 - s) * (1 - s) * u.y + 2 * (1 - s) * s * my + s * s * v.y;
+              minClear = Math.min(minClear, Math.hypot(mid.x - bx, mid.y - by));
+            }
+          }
+          // Penalize curves pushing outside SVG bounds
+          if (mx < 30 || mx > 730 || my < 30 || my > 490) minClear -= 40;
+          if (minClear > bestClearance) {
+            bestClearance = minClear;
+            bestOffset = off;
+          }
+        }
+
+        const mx = (u.x + v.x) / 2 - uy * bestOffset;
+        const my = (u.y + v.y) / 2 + ux * bestOffset;
+        const sdx = mx - u.x;
+        const sdy = my - u.y;
+        const sLen = Math.hypot(sdx, sdy) || 1;
+        const sx = u.x + (sdx / sLen) * startPad;
+        const sy = u.y + (sdy / sLen) * startPad;
+
+        const edx = v.x - mx;
+        const edy = v.y - my;
+        const eLen = Math.hypot(edx, edy) || 1;
+        const ex = v.x - (edx / eLen) * endPad;
+        const ey = v.y - (edy / eLen) * endPad;
+        return `M ${sx.toFixed(1)} ${sy.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`;
+      }
+
+      function getHighlightedEdgeSet() {
+        if (state.highlightedPathIdx === null || !state.lastEvaluation) return null;
+        const pe = state.lastEvaluation.pathEvaluations[state.highlightedPathIdx];
+        if (!pe) return null;
+        const edgeKeys = new Set();
+        for (let i = 0; i < pe.path.nodeIds.length - 1; i++) {
+          const a = pe.path.nodeIds[i];
+          const b = pe.path.nodeIds[i + 1];
+          const dir = pe.path.dirs[i];
+          if (dir === '->') edgeKeys.add(`${a}->${b}`);
+          else edgeKeys.add(`${b}->${a}`);
+        }
+        // Compute live status against currently displayed userAdj
+        const liveEval = evaluatePath(pe.path, state.userAdj, state.lastEvaluation.analysis.descendantsMap);
+        return { edgeKeys, blocked: liveEval.blocked };
+      }
+
+      function renderGraph() {
+        const dag = state.dag;
+        if (!dag) return;
+        const nodeById = new Map(dag.nodes.map(n => [n.id, n]));
+        const edgeLookup = new Set(dag.edges.map(e => `${e.from}->${e.to}`));
+        const hl = getHighlightedEdgeSet();
+
+        // Render Edges
+        edgesLayer.innerHTML = '';
+        dag.edges.forEach(e => {
+          const u = nodeById.get(e.from);
+          const v = nodeById.get(e.to);
+          const hasReverse = edgeLookup.has(`${e.to}->${e.from}`);
+          const d = computeEdgePath(u, v, dag.nodes, hasReverse);
+          const key = `${e.from}->${e.to}`;
+          const isDirectXY = e.from === 'X' && e.to === 'Y';
+
+          const pathEl = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          let cls = 'dag-edge';
+          let marker = 'url(#arrow-default)';
+
+          if (isDirectXY) {
+            cls += ' causal-direct';
+            marker = 'url(#arrow-direct)';
+          }
+          if (hl) {
+            if (hl.edgeKeys.has(key)) {
+              cls += hl.blocked ? ' highlighted-blocked' : ' highlighted-open';
+              marker = hl.blocked ? 'url(#arrow-blocked)' : 'url(#arrow-open)';
+            } else {
+              cls += ' dimmed';
+            }
+          }
+
+          pathEl.setAttribute('class', cls);
+          pathEl.setAttribute('d', d);
+          pathEl.setAttribute('marker-end', marker);
+          edgesLayer.appendChild(pathEl);
+        });
+
+        // Render Nodes
+        nodesLayer.innerHTML = '';
+        dag.nodes.forEach(n => {
+          const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+          const isX = n.id === 'X';
+          const isY = n.id === 'Y';
+          const isU = !!n.unmeasured;
+          const isAdj = state.userAdj.has(n.id);
+          const isClickable = !isX && !isY && !isU;
+
+          let gCls = 'dag-node';
+          if (isClickable) gCls += ' clickable-node';
+          if (state.hoveredNodeId === n.id) gCls += ' hovered-row';
+          g.setAttribute('class', gCls);
+          g.setAttribute('transform', `translate(${n.x}, ${n.y})`);
+          g.dataset.id = n.id;
+
+          // Hover highlight ring
+          const ring = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+          ring.setAttribute('class', 'node-ring');
+          ring.setAttribute('r', NODE_R + 5);
+          g.appendChild(ring);
+
+          // Main circle
+          const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+          circle.setAttribute('class', 'node-circle');
+          circle.setAttribute('r', NODE_R);
+
+          let fill = '#ffffff';
+          let stroke = '#475569';
+          let strokeWidth = '2.2';
+          let textColor = '#0f172a';
+          let tagText = '';
+
+          if (isX) {
+            fill = '#ecfdf5';
+            stroke = '#10b981';
+            strokeWidth = '3';
+            textColor = '#065f46';
+            tagText = 'EXP';
+          } else if (isY) {
+            fill = '#eff6ff';
+            stroke = '#3b82f6';
+            strokeWidth = '3';
+            textColor = '#1e40af';
+            tagText = 'OUT';
+          } else if (isU) {
+            fill = '#f1f5f9';
+            stroke = '#94a3b8';
+            strokeWidth = '2';
+            textColor = '#64748b';
+            circle.setAttribute('stroke-dasharray', '5,4');
+            tagText = 'LATENT';
+          } else if (isAdj) {
+            fill = '#fdf2f8';
+            stroke = '#ec4899';
+            strokeWidth = '3';
+            textColor = '#9d174d';
+            tagText = 'AJUSTÉ';
+          }
+
+          circle.setAttribute('fill', fill);
+          circle.setAttribute('stroke', stroke);
+          circle.setAttribute('stroke-width', strokeWidth);
+          g.appendChild(circle);
+
+          const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+          label.setAttribute('class', 'node-label');
+          label.setAttribute('y', tagText ? '-3' : '0');
+          label.setAttribute('fill', textColor);
+          label.textContent = n.id;
+          g.appendChild(label);
+
+          if (tagText) {
+            const tag = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+            tag.setAttribute('class', 'node-tag');
+            tag.setAttribute('y', '13');
+            tag.setAttribute('fill', stroke);
+            tag.textContent = tagText;
+            g.appendChild(tag);
+          }
+
+          attachNodeDragAndClick(g, n);
+          nodesLayer.appendChild(g);
+        });
+
+        renderAdjChips();
+      }
+
+      // Drag and drop + click-to-adjust
+      function attachNodeDragAndClick(g, node) {
+        let dragging = false;
+        let moved = false;
+        let startSvgPt = null;
+        let origX = 0;
+        let origY = 0;
+
+        function clientToSvg(evt) {
+          const rect = svgEl.getBoundingClientRect();
+          const vb = svgEl.viewBox.baseVal;
+          return {
+            x: ((evt.clientX - rect.left) / rect.width) * vb.width,
+            y: ((evt.clientY - rect.top) / rect.height) * vb.height
+          };
+        }
+
+        g.addEventListener('pointerdown', evt => {
+          if (evt.button !== 0) return;
+          evt.preventDefault();
+          g.setPointerCapture(evt.pointerId);
+          dragging = true;
+          moved = false;
+          startSvgPt = clientToSvg(evt);
+          origX = node.x;
+          origY = node.y;
+        });
+
+        g.addEventListener('pointermove', evt => {
+          if (!dragging) return;
+          const pt = clientToSvg(evt);
+          const dx = pt.x - startSvgPt.x;
+          const dy = pt.y - startSvgPt.y;
+          if (Math.hypot(dx, dy) > 4) moved = true;
+          if (moved) {
+            node.x = Math.max(36, Math.min(724, origX + dx));
+            node.y = Math.max(36, Math.min(484, origY + dy));
+            renderGraph();
+          }
+        });
+
+        g.addEventListener('pointerup', evt => {
+          if (!dragging) return;
+          dragging = false;
+          try { g.releasePointerCapture(evt.pointerId); } catch (_) {}
+          if (!moved) {
+            // Click toggled adjustment if observed covariate
+            if (node.id !== 'X' && node.id !== 'Y' && !node.unmeasured) {
+              toggleAdjustNode(node.id);
+            }
+          }
+        });
+
+        g.addEventListener('pointercancel', () => { dragging = false; });
+      }
+
+      // ============================================================
+      // UI SYNCHRONIZATION & RENDERING
+      // ============================================================
+      function toggleAdjustNode(id) {
+        exitPreviewIfActive();
+        if (state.userAdj.has(id)) state.userAdj.delete(id);
+        else state.userAdj.add(id);
+        renderGraph();
+        renderCheckboxes();
+        renderVarQualificationList();
+        if (state.hasVerified) renderPathsListLive();
+      }
+
+      function exitPreviewIfActive() {
+        if (state.previewingMinSet) {
+          state.previewingMinSet = false;
+          state.savedUserAdj = null;
+          document.getElementById('previewBanner').classList.remove('visible');
+        }
+      }
+
+      function renderAdjChips() {
+        const bar = document.getElementById('adjChipsBar');
+        bar.innerHTML = '';
+        if (state.userAdj.size === 0) {
+          const span = document.createElement('span');
+          span.className = 'chip chip-empty';
+          span.textContent = '∅ (aucune variable)';
+          bar.appendChild(span);
+          return;
+        }
+        const sorted = [...state.userAdj].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+        sorted.forEach(id => {
+          const chip = document.createElement('span');
+          chip.className = 'chip chip-adj';
+          chip.textContent = id;
+          bar.appendChild(chip);
+        });
+      }
+
+      function renderCheckboxes() {
+        const container = document.getElementById('adjCheckboxes');
+        container.innerHTML = '';
+        const obsVars = state.dag.nodes.filter(n => n.id !== 'X' && n.id !== 'Y' && !n.unmeasured);
+
+        // Empty-set quick clear pill
+        const clearBtn = document.createElement('button');
+        clearBtn.type = 'button';
+        clearBtn.className = 'btn btn-sm';
+        clearBtn.textContent = '∅ Aucun';
+        clearBtn.title = 'Vider l’ensemble d’ajustement';
+        clearBtn.addEventListener('click', () => {
+          exitPreviewIfActive();
+          state.userAdj.clear();
+          renderGraph();
+          renderCheckboxes();
+          renderVarQualificationList();
+          if (state.hasVerified) renderPathsListLive();
+        });
+        container.appendChild(clearBtn);
+
+        obsVars.forEach(n => {
+          const label = document.createElement('label');
+          const checked = state.userAdj.has(n.id);
+          label.className = 'adj-check-pill' + (checked ? ' checked' : '');
+
+          const cb = document.createElement('input');
+          cb.type = 'checkbox';
+          cb.checked = checked;
+          cb.addEventListener('change', () => toggleAdjustNode(n.id));
+
+          label.appendChild(cb);
+          label.appendChild(document.createTextNode(n.id));
+          container.appendChild(label);
+        });
+
+        // Unmeasured notice
+        const uNodes = state.dag.nodes.filter(n => n.unmeasured);
+        const uNotice = document.getElementById('uNotice');
+        if (uNodes.length > 0) {
+          uNotice.style.display = 'flex';
+          document.getElementById('uNoticeText').innerHTML =
+            `Variable(s) latente(s) non mesurée(s) : <strong style="font-family:var(--font-mono)">${uNodes.map(u => u.id).join(', ')}</strong> (non ajustables).`;
+        } else {
+          uNotice.style.display = 'none';
+        }
+      }
+
+      function renderVarQualificationList() {
+        const list = document.getElementById('varQualificationList');
+        list.innerHTML = '';
+        const obsVars = state.dag.nodes.filter(n => n.id !== 'X' && n.id !== 'Y' && !n.unmeasured);
+
+        obsVars.forEach(n => {
+          const card = document.createElement('div');
+          card.className = 'var-card';
+
+          card.addEventListener('mouseenter', () => {
+            state.hoveredNodeId = n.id;
+            renderGraph();
+          });
+          card.addEventListener('mouseleave', () => {
+            state.hoveredNodeId = null;
+            renderGraph();
+          });
+
+          const idBox = document.createElement('div');
+          idBox.className = 'var-id-box';
+          const badge = document.createElement('span');
+          badge.className = 'var-badge' + (state.userAdj.has(n.id) ? ' is-adj' : '');
+          badge.textContent = n.id;
+          idBox.appendChild(badge);
+          card.appendChild(idBox);
+
+          // Role dropdown
+          const roleWrap = document.createElement('div');
+          roleWrap.className = 'field-wrap';
+          const roleLbl = document.createElement('label');
+          roleLbl.className = 'field-label';
+          roleLbl.textContent = 'Rôle causal';
+          const roleSel = document.createElement('select');
+          roleSel.className = 'select-input';
+          ROLE_OPTIONS.forEach(opt => {
+            const o = document.createElement('option');
+            o.value = opt.value;
+            o.textContent = opt.label;
+            roleSel.appendChild(o);
+          });
+          roleSel.value = state.userRoles[n.id] || '';
+          roleSel.addEventListener('change', e => {
+            state.userRoles[n.id] = e.target.value;
+          });
+          roleWrap.appendChild(roleLbl);
+          roleWrap.appendChild(roleSel);
+          card.appendChild(roleWrap);
+
+          // Action dropdown
+          const actWrap = document.createElement('div');
+          actWrap.className = 'field-wrap';
+          const actLbl = document.createElement('label');
+          actLbl.className = 'field-label';
+          actLbl.textContent = 'Décision d\'ajustement';
+          const actSel = document.createElement('select');
+          actSel.className = 'select-input';
+          ACTION_OPTIONS.forEach(opt => {
+            const o = document.createElement('option');
+            o.value = opt.value;
+            o.textContent = opt.label;
+            actSel.appendChild(o);
+          });
+          actSel.value = state.userActions[n.id] || '';
+          actSel.addEventListener('change', e => {
+            state.userActions[n.id] = e.target.value;
+          });
+          actWrap.appendChild(actLbl);
+          actWrap.appendChild(actSel);
+          card.appendChild(actWrap);
+
+          list.appendChild(card);
+        });
+      }
+
+      function renderObjectiveCallout() {
+        const pill = document.getElementById('objectivePill');
+        const txt = document.getElementById('objectiveText');
+        if (state.objective === 'total') {
+          pill.textContent = 'Objectif : Effet TOTAL';
+          txt.innerHTML = '<strong>Effet causal TOTAL de X sur Y :</strong> bloquez tous les chemins non causaux (porte dérobée) sans bloquer les médiateurs ni ouvrir de collisionneurs.';
+        } else {
+          pill.textContent = 'Objectif : Effet DIRECT';
+          txt.innerHTML = '<strong>Effet causal DIRECT de X sur Y :</strong> bloquez tous les chemins porte dérobée ET tous les médiateurs (chemins indirects), sans ouvrir de collisionneurs ni ajuster de descendants de Y.';
+        }
+      }
+
+      function renderStats() {
+        document.getElementById('statPassed').textContent = state.stats.passed;
+        document.getElementById('statTotal').textContent = state.stats.total;
+        document.getElementById('statStreak').textContent = `Série : ${state.stats.streak}`;
+      }
+
+      // ============================================================
+      // FEEDBACK RENDERING
+      // ============================================================
+      function renderFeedback(evalRes) {
+        const panel = document.getElementById('feedbackPanel');
+        panel.classList.add('visible');
+
+        // 1. Score Grid
+        const grid = document.getElementById('scoreGrid');
+        grid.innerHTML = '';
+
+        const adjCard = document.createElement('div');
+        let adjStatus = 'Erreur';
+        let adjClass = 'err';
+        if (evalRes.minimalSets.length === 0) {
+          adjStatus = 'Non identifiable';
+          adjClass = 'warn';
+        } else if (evalRes.isMinimal) {
+          adjStatus = 'Validé (Minimal)';
+          adjClass = 'ok';
+        } else if (evalRes.isValid) {
+          adjStatus = 'Validé (Non minimal)';
+          adjClass = 'warn';
+        }
+        adjCard.className = `score-card ${adjClass}`;
+        adjCard.innerHTML = `
+          <div class="score-card-label">Ajustement S</div>
+          <div class="score-card-val">${adjStatus}</div>
+          <div class="diag-list">
+            ${evalRes.diagnostics.map(d => `<span class="diag-tag">${d}</span>`).join('')}
+          </div>
+        `;
+        grid.appendChild(adjCard);
+
+        const roleCard = document.createElement('div');
+        roleCard.className = `score-card ${evalRes.rolesCorrect === evalRes.totalVars ? 'ok' : 'err'}`;
+        roleCard.innerHTML = `
+          <div class="score-card-label">Rôles des variables</div>
+          <div class="score-card-val">${evalRes.rolesCorrect} / ${evalRes.totalVars}</div>
+        `;
+        grid.appendChild(roleCard);
+
+        const actCard = document.createElement('div');
+        actCard.className = `score-card ${evalRes.actionsCorrect === evalRes.totalVars ? 'ok' : 'err'}`;
+        actCard.innerHTML = `
+          <div class="score-card-label">Décisions d'ajustement</div>
+          <div class="score-card-val">${evalRes.actionsCorrect} / ${evalRes.totalVars}</div>
+        `;
+        grid.appendChild(actCard);
+
+        // 2. Minimal Adjustment Sets
+        const minCount = document.getElementById('minSetsCount');
+        const minList = document.getElementById('minSetsList');
+        minList.innerHTML = '';
+
+        if (evalRes.minimalSets.length === 0) {
+          minCount.textContent = '0 solution';
+          minList.innerHTML = '<div style="font-size:12.5px;color:var(--err-color);">Aucun ensemble d\'ajustement valide n\'existe pour l\'effet direct (ex. un confondeur non mesuré U relie le médiateur et Y : ajuster sur le médiateur ouvre le collisionneur).</div>';
+        } else {
+          minCount.textContent = `${evalRes.minimalSets.length} solution(s)`;
+          evalRes.minimalSets.forEach(ms => {
+            const row = document.createElement('div');
+            row.className = 'min-set-item';
+            const sorted = [...ms].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+            const formula = sorted.length === 0 ? '∅ (Aucune variable à ajuster)' : `{ ${sorted.join(', ')} }`;
+
+            const span = document.createElement('span');
+            span.className = 'min-set-formula';
+            span.textContent = formula;
+
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'btn btn-sm btn-accent';
+            btn.textContent = 'Afficher sur le graphe';
+            btn.addEventListener('click', () => {
+              if (!state.previewingMinSet) {
+                state.savedUserAdj = new Set(state.userAdj);
+                state.previewingMinSet = true;
+              }
+              state.userAdj = new Set(ms);
+              document.getElementById('previewBanner').classList.add('visible');
+              document.getElementById('previewBannerText').textContent = `Prévisualisation de la solution minimale : ${formula}`;
+              renderGraph();
+              renderCheckboxes();
+              renderVarQualificationList();
+              renderPathsListLive();
+            });
+
+            row.appendChild(span);
+            row.appendChild(btn);
+            minList.appendChild(row);
+          });
+        }
+
+        // 3. Paths List
+        renderPathsListLive();
+
+        // 4. Variable Comparison Table
+        const tbody = document.getElementById('compTableBody');
+        tbody.innerHTML = '';
+        evalRes.varFeedback.forEach(vf => {
+          const tr = document.createElement('tr');
+          tr.addEventListener('mouseenter', () => { state.hoveredNodeId = vf.id; renderGraph(); });
+          tr.addEventListener('mouseleave', () => { state.hoveredNodeId = null; renderGraph(); });
+
+          const uRoleTxt = vf.userRole ? ROLE_LABEL[vf.userRole] : '<em>Non renseigné</em>';
+          const uActTxt = vf.userAction ? ACTION_LABEL[vf.userAction] : '<em>Non renseigné</em>';
+          const trueRoleTxt = ROLE_LABEL[vf.info.primaryRole];
+          const trueActTxt = ACTION_LABEL[vf.info.primaryAction];
+
+          tr.innerHTML = `
+            <td><span class="var-badge ${state.userAdj.has(vf.id) ? 'is-adj' : ''}">${vf.id}</span></td>
+            <td>
+              <div class="${vf.roleOk ? 'ans-ok' : 'ans-err'}">${vf.roleOk ? '✓' : '✗'} ${uRoleTxt}</div>
+              <div class="${vf.actionOk ? 'ans-ok' : 'ans-err'}" style="margin-top:3px;">${vf.actionOk ? '✓' : '✗'} ${uActTxt}</div>
+            </td>
+            <td>
+              <div><strong>${trueRoleTxt}</strong></div>
+              <div style="margin-top:3px;color:var(--text-muted);">${trueActTxt}</div>
+            </td>
+            <td style="color:var(--text-muted);">${vf.info.detailNote}</td>
+          `;
+          tbody.appendChild(tr);
+        });
+
+        // 5. R² Note
+        const r2Box = document.getElementById('r2NoteBox');
+        r2Box.innerHTML = `
+          <h4>📊 Impact sur le R² et l'estimation causale</h4>
+          <ul>${evalRes.r2Notes.map(n => `<li>${n}</li>`).join('')}</ul>
+        `;
+      }
+
+      function renderPathsListLive() {
+        const container = document.getElementById('pathsList');
+        if (!state.lastEvaluation) return;
+        container.innerHTML = '';
+
+        const paths = state.lastEvaluation.analysis.allPaths;
+        // Order: backdoor first, then non-causal collider paths, then mediated causal, then direct causal
+        const sortedPaths = paths.map((p, idx) => ({ p, idx })).sort((a, b) => {
+          const rank = x => x.isBackdoor ? 0 : x.isNonCausalFront ? 1 : !x.isDirectEdge ? 2 : 3;
+          return rank(a.p) - rank(b.p);
+        });
+
+        sortedPaths.forEach(({ p, idx }) => {
+          const ev = evaluatePath(p, state.userAdj, state.lastEvaluation.analysis.descendantsMap);
+          let kindLabel = 'Chemin porte dérobée';
+          if (p.isDirectEdge) kindLabel = 'Effet causal DIRECT';
+          else if (p.isCausal) kindLabel = 'Chemin causal médié';
+          else if (p.isNonCausalFront) kindLabel = 'Chemin non causal (collisionneur)';
+
+          // For pedagogical color:
+          // Backdoor / non-causal: blocked = good (green), open = bad (red)
+          // Mediated causal: in Total -> open = good (green), blocked = bad (red); in Direct -> blocked = good (green), open = bad (red)
+          // Direct X -> Y: always open (green)
+          let isGoodState = false;
+          if (p.isDirectEdge) isGoodState = true;
+          else if (p.isCausal) isGoodState = state.objective === 'total' ? !ev.blocked : ev.blocked;
+          else isGoodState = ev.blocked;
+
+          const item = document.createElement('div');
+          item.className = `path-item ${isGoodState ? 'status-blocked' : 'status-open'}`;
+          if (state.highlightedPathIdx === idx) {
+            item.style.outline = '2px solid var(--accent)';
+          }
+
+          // Build chain string
+          let chain = p.nodeIds[0];
+          for (let i = 0; i < p.dirs.length; i++) {
+            chain += ` ${p.dirs[i] === '->' ? '→' : '←'} ${p.nodeIds[i + 1]}`;
+          }
+
+          let reason = '';
+          if (p.isDirectEdge) {
+            reason = 'Lien causal direct recherché (ne peut pas être bloqué).';
+          } else if (ev.blocked) {
+            reason = `Bloqué (${ev.blockingReasons.join(' ; ')}).`;
+          } else if (ev.openedColliders.length > 0) {
+            const desc = ev.openedColliders.map(oc =>
+              oc.viaDescendant
+                ? `collisionneur ${oc.collider} ouvert via son descendant ${oc.openedBy}`
+                : `collisionneur ${oc.collider} ajusté`
+            ).join(', ');
+            reason = `OUVERT car ${desc} !`;
+          } else if (p.isCausal) {
+            reason = state.objective === 'total'
+              ? 'Ouvert : laisse passer l’effet causal total (correct).'
+              : 'OUVERT : laisse passer l’effet indirect (à bloquer pour l’effet direct).';
+          } else {
+            reason = 'OUVERT : laisse passer un biais de confusion entre X et Y !';
+          }
+
+          item.innerHTML = `
+            <div class="path-top">
+              <span class="path-chain">${chain}</span>
+              <span class="path-badge ${ev.blocked ? 'blocked' : 'open'}">
+                ${ev.blocked ? 'BLOQUÉ' : 'OUVERT'}
+              </span>
+            </div>
+            <div class="path-meta"><strong>${kindLabel}</strong> — ${reason}</div>
+          `;
+
+          item.addEventListener('mouseenter', () => {
+            state.highlightedPathIdx = idx;
+            renderGraph();
+          });
+          item.addEventListener('mouseleave', () => {
+            state.highlightedPathIdx = null;
+            renderGraph();
+          });
+          item.addEventListener('click', () => {
+            state.highlightedPathIdx = state.highlightedPathIdx === idx ? null : idx;
+            renderGraph();
+            renderPathsListLive();
+          });
+
+          container.appendChild(item);
+        });
+      }
+
+      // ============================================================
+      // ACTIONS & EVENT LISTENERS
+      // ============================================================
+      function startNewDag() {
+        state.dag = generateDag(state.difficulty);
+        state.dag.initialPositions = new Map(state.dag.nodes.map(n => [n.id, { x: n.x, y: n.y }]));
+        resetUserInputs();
+      }
+
+      function resetUserInputs() {
+        exitPreviewIfActive();
+        state.userAdj = new Set();
+        state.userRoles = {};
+        state.userActions = {};
+        state.hasVerified = false;
+        state.lastEvaluation = null;
+        state.highlightedPathIdx = null;
+        document.getElementById('feedbackPanel').classList.remove('visible');
+        document.getElementById('graphMetaBadge').textContent =
+          `${state.dag.nodes.length} nœuds · ${state.dag.edges.length} arcs`;
+        renderObjectiveCallout();
+        renderGraph();
+        renderCheckboxes();
+        renderVarQualificationList();
+      }
+
+      // Difficulty buttons
+      document.querySelectorAll('[data-diff]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('[data-diff]').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          state.difficulty = btn.dataset.diff;
+          startNewDag();
+        });
+      });
+
+      // Objective buttons
+      document.querySelectorAll('[data-obj]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('[data-obj]').forEach(b => b.classList.remove('obj-active'));
+          btn.classList.add('obj-active');
+          state.objective = btn.dataset.obj;
+          resetUserInputs();
+        });
+      });
+
+      document.getElementById('btnNewDag').addEventListener('click', startNewDag);
+      document.getElementById('btnReset').addEventListener('click', resetUserInputs);
+
+      document.getElementById('btnShuffleLayout').addEventListener('click', () => {
+        if (state.dag) {
+          randomizeAndLayoutNodes(state.dag.nodes, state.dag.edges);
+          state.dag.initialPositions = new Map(state.dag.nodes.map(n => [n.id, { x: n.x, y: n.y }]));
+          renderGraph();
+        }
+      });
+
+      document.getElementById('btnRelayout').addEventListener('click', () => {
+        if (state.dag && state.dag.initialPositions) {
+          state.dag.nodes.forEach(n => {
+            const p = state.dag.initialPositions.get(n.id);
+            if (p) { n.x = p.x; n.y = p.y; }
+          });
+          renderGraph();
+        }
+      });
+
+      document.getElementById('btnRestoreUserSet').addEventListener('click', () => {
+        if (state.savedUserAdj) {
+          state.userAdj = new Set(state.savedUserAdj);
+        }
+        exitPreviewIfActive();
+        renderGraph();
+        renderCheckboxes();
+        renderVarQualificationList();
+        if (state.hasVerified) renderPathsListLive();
+      });
+
+      document.getElementById('btnVerify').addEventListener('click', () => {
+        exitPreviewIfActive();
+        const evalRes = evaluateAttempt();
+        state.lastEvaluation = evalRes;
+
+        // Update local stats once per DAG+objective verification
+        if (!state.hasVerified) {
+          state.stats.total++;
+          if (evalRes.fullyPassed) {
+            state.stats.passed++;
+            state.stats.streak++;
+          } else {
+            state.stats.streak = 0;
+          }
+          saveStats();
+          renderStats();
+        }
+
+        state.hasVerified = true;
+        renderFeedback(evalRes);
+        renderGraph();
+        document.getElementById('feedbackPanel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
+
+      document.getElementById('btnResetStats').addEventListener('click', () => {
+        state.stats = { total: 0, passed: 0, streak: 0 };
+        saveStats();
+        renderStats();
+      });
+
+      // Modal controls
+      const helpModal = document.getElementById('helpModal');
+      document.getElementById('btnHelp').addEventListener('click', () => helpModal.classList.add('open'));
+      document.getElementById('btnCloseHelp').addEventListener('click', () => helpModal.classList.remove('open'));
+      helpModal.addEventListener('click', e => {
+        if (e.target === helpModal) helpModal.classList.remove('open');
+      });
+
+      // Initialize
+      renderStats();
+      startNewDag();
+    })();
+  </script>
+</body>
+</html>
